@@ -1,0 +1,314 @@
+import { z } from 'https://esm.sh/zod@3.24.2';
+import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { requireAuth, ResponseError } from '../_shared/auth.ts';
+
+const CreateStudentSchema = z.object({
+  action: z.literal('create_student'),
+  full_name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8).max(72).optional(),
+  roll_number: z.string().trim().min(3).max(32),
+  branch: z.string().trim().min(2).max(80),
+  enrollment_year: z.coerce.number().int().min(1990).max(2100),
+  semester: z.coerce.number().int().min(1).max(12).default(1),
+  create_login: z.boolean().default(true),
+});
+
+const CreateFacultySchema = z.object({
+  action: z.literal('create_faculty'),
+  full_name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8).max(72),
+  department: z.string().trim().min(2).max(80),
+});
+
+const OnboardCollegeSchema = z.object({
+  action: z.literal('onboard_college'),
+  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(2).max(48),
+  name: z.string().trim().min(2).max(120),
+  short_name: z.string().trim().min(2).max(24),
+  tagline: z.string().trim().max(180).default('Unified Campus Operating System'),
+  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light']).default('minimalist_light'),
+  font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
+  admin_name: z.string().trim().min(2).max(120),
+  admin_email: z.string().trim().email().max(160),
+  admin_password: z.string().min(8).max(72),
+});
+
+const ToggleTenantStatusSchema = z.object({
+  action: z.literal('toggle_tenant_status'),
+  target_tenant_id: z.string().uuid(),
+  status: z.enum(['active', 'suspended']),
+});
+
+const PRESET_PALETTES = {
+  modern_dark: {
+    primary: '#6366f1',
+    secondary: '#10b981',
+    accent: '#38bdf8',
+    background: '#0b1120',
+    surface: '#111827',
+    surfaceMuted: '#1e293b',
+    text: '#f8fafc',
+    textMuted: '#94a3b8',
+    border: '#1e293b',
+  },
+  classic_academic: {
+    primary: '#7f1d1d',
+    secondary: '#b45309',
+    accent: '#1e3a8a',
+    background: '#faf7f0',
+    surface: '#ffffff',
+    surfaceMuted: '#f3ede0',
+    text: '#1c1917',
+    textMuted: '#57534e',
+    border: '#e5dcc8',
+  },
+  minimalist_light: {
+    primary: '#2563eb',
+    secondary: '#0d9488',
+    accent: '#0284c7',
+    background: '#f8fafc',
+    surface: '#ffffff',
+    surfaceMuted: '#f1f5f9',
+    text: '#0f172a',
+    textMuted: '#64748b',
+    border: '#e2e8f0',
+  },
+};
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const auth = await requireAuth(req);
+    const body = await req.json();
+
+    if (body?.action === 'create_student') {
+      if (auth.role !== 'college_admin' || !auth.collegeId) {
+        return jsonResponse({ error: 'College Admin privileges required' }, 403);
+      }
+      const input = CreateStudentSchema.parse(body);
+      let userId: string | null = null;
+
+      if (input.create_login) {
+        const pwd = input.password ?? crypto.randomUUID().slice(0, 14) + 'A1!';
+        const { data: createdUser, error: userErr } = await auth.adminClient.auth.admin.createUser({
+          email: input.email.toLowerCase(),
+          password: pwd,
+          email_confirm: true,
+          app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'student' },
+          user_metadata: { full_name: input.full_name },
+        });
+        if (userErr || !createdUser.user) {
+          return jsonResponse({ error: userErr?.message ?? 'Failed to create auth user' }, 400);
+        }
+        userId = createdUser.user.id;
+
+        const { error: profErr } = await auth.adminClient.from('profiles').insert({
+          id: userId,
+          college_id: auth.collegeId,
+          role: 'student',
+          full_name: input.full_name,
+          email: input.email.toLowerCase(),
+          department: input.branch,
+        });
+        if (profErr) {
+          await auth.adminClient.auth.admin.deleteUser(userId);
+          return jsonResponse({ error: profErr.message }, 400);
+        }
+      }
+
+      const { data: student, error: stuErr } = await auth.adminClient
+        .from('students')
+        .insert({
+          college_id: auth.collegeId,
+          user_id: userId,
+          roll_number: input.roll_number,
+          full_name: input.full_name,
+          email: input.email.toLowerCase(),
+          branch: input.branch,
+          enrollment_year: input.enrollment_year,
+          semester: input.semester,
+        })
+        .select()
+        .single();
+
+      if (stuErr) {
+        if (userId) await auth.adminClient.auth.admin.deleteUser(userId);
+        return jsonResponse({ error: stuErr.message }, 400);
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: auth.collegeId,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'STUDENT_CREATED',
+        target_type: 'student',
+        target_id: student.id,
+        severity: 'info',
+        metadata: { roll_number: input.roll_number, branch: input.branch },
+      });
+
+      return jsonResponse({ student }, 201);
+    }
+
+    if (body?.action === 'create_faculty') {
+      if (auth.role !== 'college_admin' || !auth.collegeId) {
+        return jsonResponse({ error: 'College Admin privileges required' }, 403);
+      }
+      const input = CreateFacultySchema.parse(body);
+      const { data: createdUser, error: userErr } = await auth.adminClient.auth.admin.createUser({
+        email: input.email.toLowerCase(),
+        password: input.password,
+        email_confirm: true,
+        app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'faculty' },
+        user_metadata: { full_name: input.full_name },
+      });
+      if (userErr || !createdUser.user) {
+        return jsonResponse({ error: userErr?.message ?? 'Failed to create faculty account' }, 400);
+      }
+
+      const { data: profile, error: profErr } = await auth.adminClient
+        .from('profiles')
+        .insert({
+          id: createdUser.user.id,
+          college_id: auth.collegeId,
+          role: 'faculty',
+          full_name: input.full_name,
+          email: input.email.toLowerCase(),
+          department: input.department,
+        })
+        .select()
+        .single();
+
+      if (profErr) {
+        await auth.adminClient.auth.admin.deleteUser(createdUser.user.id);
+        return jsonResponse({ error: profErr.message }, 400);
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: auth.collegeId,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'FACULTY_CREATED',
+        target_type: 'profile',
+        target_id: profile.id,
+        severity: 'info',
+        metadata: { department: input.department },
+      });
+
+      return jsonResponse({ profile }, 201);
+    }
+
+    if (body?.action === 'onboard_college') {
+      if (auth.role !== 'super_admin') {
+        return jsonResponse({ error: 'Super Admin privileges required' }, 403);
+      }
+      const input = OnboardCollegeSchema.parse(body);
+      const palette = PRESET_PALETTES[input.layout_preset];
+
+      const { data: college, error: collegeErr } = await auth.adminClient
+        .from('colleges')
+        .insert({
+          slug: input.slug,
+          name: input.name,
+          short_name: input.short_name,
+          tagline: input.tagline,
+          status: 'active',
+          theme_config: {
+            layout_preset: input.layout_preset,
+            font_pairing: input.font_pairing,
+            palette,
+          },
+        })
+        .select()
+        .single();
+
+      if (collegeErr || !college) {
+        return jsonResponse({ error: collegeErr?.message ?? 'Failed to create college' }, 400);
+      }
+
+      const { data: adminUser, error: userErr } = await auth.adminClient.auth.admin.createUser({
+        email: input.admin_email.toLowerCase(),
+        password: input.admin_password,
+        email_confirm: true,
+        app_metadata: { college_id: college.id, tenant_id: college.id, role: 'college_admin' },
+        user_metadata: { full_name: input.admin_name },
+      });
+
+      if (userErr || !adminUser.user) {
+        await auth.adminClient.from('colleges').delete().eq('id', college.id);
+        return jsonResponse({ error: userErr?.message ?? 'Failed to create College Admin user' }, 400);
+      }
+
+      await auth.adminClient.from('profiles').insert({
+        id: adminUser.user.id,
+        college_id: college.id,
+        role: 'college_admin',
+        full_name: input.admin_name,
+        email: input.admin_email.toLowerCase(),
+        department: 'Administration',
+      });
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: college.id,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'TENANT_ONBOARDED',
+        target_type: 'college',
+        target_id: college.id,
+        severity: 'info',
+        metadata: { slug: input.slug, layout_preset: input.layout_preset },
+      });
+
+      return jsonResponse({ college }, 201);
+    }
+
+    if (body?.action === 'toggle_tenant_status') {
+      if (auth.role !== 'super_admin') {
+        return jsonResponse({ error: 'Super Admin privileges required' }, 403);
+      }
+      const input = ToggleTenantStatusSchema.parse(body);
+      const { data: college, error: updErr } = await auth.adminClient
+        .from('colleges')
+        .update({ status: input.status })
+        .eq('id', input.target_tenant_id)
+        .select()
+        .single();
+
+      if (updErr) {
+        return jsonResponse({ error: updErr.message }, 400);
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: input.target_tenant_id,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: input.status === 'suspended' ? 'TENANT_SUSPENDED' : 'TENANT_REACTIVATED',
+        target_type: 'college',
+        target_id: input.target_tenant_id,
+        severity: input.status === 'suspended' ? 'critical' : 'warning',
+        metadata: { status: input.status },
+      });
+
+      return jsonResponse({ college });
+    }
+
+    return jsonResponse({ error: 'Unsupported action' }, 400);
+  } catch (err) {
+    if (err instanceof ResponseError) {
+      return jsonResponse({ error: err.message }, err.status);
+    }
+    if (err instanceof z.ZodError) {
+      return jsonResponse({ error: 'Validation failed', details: err.flatten() }, 400);
+    }
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error' }, 500);
+  }
+});

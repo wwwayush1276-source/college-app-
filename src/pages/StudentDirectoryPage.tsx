@@ -1,0 +1,972 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Edit3,
+  FileSpreadsheet,
+  Plus,
+  Search,
+  Sparkles,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useCollegeTheme } from '../context/CollegeThemeContext';
+import { parseCsvText, SAMPLE_STUDENT_CSV } from '../lib/csv';
+import { CreateStudentSchema, EditStudentSchema, StudentCsvRowSchema } from '../lib/schemas';
+import { supabase } from '../lib/supabase';
+import type { FeeStatus, StudentRecord, StudentStatus } from '../types/domain';
+
+interface SearchResponse {
+  items: StudentRecord[];
+  total_count: number;
+  page: number;
+  page_size: number;
+}
+
+export const StudentDirectoryPage: React.FC = () => {
+  const { college: tenant } = useCollegeTheme();
+  const { role, logAuditEvent } = useAuth();
+
+  const [rows, setRows] = useState<StudentRecord[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(25);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [queryMs, setQueryMs] = useState<number | null>(null);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [branch, setBranch] = useState('');
+  const [semester, setSemester] = useState('');
+  const [feeStatus, setFeeStatus] = useState<'' | FeeStatus>('');
+  const [below75Only, setBelow75Only] = useState(false);
+  const [sortBy, setSortBy] = useState('name_asc');
+  const [useCursorNext, setUseCursorNext] = useState(false);
+
+  const [branches, setBranches] = useState<string[]>([]);
+  const [semesters, setSemesters] = useState<number[]>([]);
+
+  // Modals
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<StudentRecord | null>(null);
+  const [showCsvModal, setShowCsvModal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [newStu, setNewStu] = useState({
+    full_name: '',
+    email: '',
+    password: '',
+    roll_number: '',
+    branch: 'Computer Science',
+    enrollment_year: 2026,
+    semester: 1,
+    create_login: false,
+  });
+
+  const [editStu, setEditStu] = useState({
+    full_name: '',
+    branch: '',
+    semester: 1,
+    cgpa: 3.5,
+    attendance_pct: 90,
+    fee_status: 'paid' as FeeStatus,
+    status: 'active' as StudentStatus,
+  });
+
+  const [csvRows, setCsvRows] = useState<Array<Record<string, string>>>([]);
+  const [csvValidationErrs, setCsvValidationErrs] = useState<string[]>([]);
+  const [csvReport, setCsvReport] = useState<{
+    submitted: number;
+    inserted: number;
+    skippedOrInvalid: number;
+    errors: Array<{ row: number; message: string }>;
+  } | null>(null);
+
+  // 300ms debounced search
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setUseCursorNext(false);
+      setDebouncedSearch(searchInput);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    supabase.rpc('get_college_student_facets').then(({ data }) => {
+      if (data) {
+        const d = data as { branches?: string[]; semesters?: number[] };
+        setBranches(d.branches ?? []);
+        setSemesters(d.semesters ?? []);
+      }
+    });
+  }, [tenant?.id]);
+
+  const fetchStudents = useCallback(
+    async (cursorOverride?: { name: string; id: string }) => {
+      setLoading(true);
+      const t0 = performance.now();
+
+      if (below75Only) {
+        const from = (page - 1) * pageSize;
+        const to = from + pageSize - 1;
+        let q = supabase
+          .from('students')
+          .select(
+            'id, college_id, user_id, roll_number, full_name, email, branch, semester, enrollment_year, cgpa, attendance_pct, fee_status, status, created_at',
+            { count: 'exact' }
+          )
+          .lt('attendance_pct', 75);
+
+        if (branch) q = q.eq('branch', branch);
+        if (semester) q = q.eq('semester', Number(semester));
+        if (feeStatus) q = q.eq('fee_status', feeStatus);
+        if (debouncedSearch.trim()) {
+          const safe = debouncedSearch.trim().replace(/[(),]/g, '');
+          q = q.or(`full_name.ilike.%${safe}%,roll_number.ilike.%${safe}%,email.ilike.%${safe}%`);
+        }
+
+        if (sortBy === 'name_desc') q = q.order('full_name', { ascending: false }).order('id', { ascending: true });
+        else if (sortBy === 'cgpa_desc') q = q.order('cgpa', { ascending: false }).order('id', { ascending: true });
+        else if (sortBy === 'roll_asc') q = q.order('roll_number', { ascending: true }).order('id', { ascending: true });
+        else q = q.order('full_name', { ascending: true }).order('id', { ascending: true });
+
+        const { data, count, error } = await q.range(from, to);
+        const elapsed = Math.round(performance.now() - t0);
+        setQueryMs(elapsed);
+        setLoading(false);
+
+        if (error) {
+          setFetchError(error.message);
+          setRows([]);
+          setTotalCount(0);
+        } else {
+          setFetchError(null);
+          setRows((data as StudentRecord[]) ?? []);
+          setTotalCount(count ?? 0);
+        }
+        return;
+      }
+
+      const { data, error } = await supabase.rpc('search_students_paginated', {
+        p_search: debouncedSearch || null,
+        p_branch: branch || null,
+        p_semester: semester ? Number(semester) : null,
+        p_fee_status: feeStatus || null,
+        p_sort_by: sortBy,
+        p_page: page,
+        p_page_size: pageSize,
+        p_cursor_name: cursorOverride ? cursorOverride.name : null,
+        p_cursor_id: cursorOverride ? cursorOverride.id : null,
+      });
+
+      const elapsed = Math.round(performance.now() - t0);
+      setQueryMs(elapsed);
+      setLoading(false);
+
+      if (error) {
+        setFetchError(error.message);
+        setRows([]);
+        setTotalCount(0);
+      } else if (data) {
+        setFetchError(null);
+        const parsed = data as SearchResponse;
+        setRows(parsed.items ?? []);
+        setTotalCount(Number(parsed.total_count ?? 0));
+      }
+    },
+    [debouncedSearch, branch, semester, feeStatus, below75Only, sortBy, page, pageSize]
+  );
+
+  useEffect(() => {
+    if (!useCursorNext) {
+      fetchStudents();
+    }
+  }, [fetchStudents, useCursorNext]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  const handleCursorNext = () => {
+    if (!below75Only && sortBy === 'name_asc' && rows.length === pageSize) {
+      const last = rows[rows.length - 1];
+      setUseCursorNext(true);
+      setPage((p) => p + 1);
+      fetchStudents({ name: last.full_name, id: last.id });
+    } else if (page < totalPages) {
+      setUseCursorNext(false);
+      setPage((p) => p + 1);
+    }
+  };
+
+  const handleCreateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tenant) return;
+    setActionError(null);
+    const parsed = CreateStudentSchema.safeParse(newStu);
+    if (!parsed.success) {
+      setActionError(parsed.error.issues.map((i) => i.message).join('; '));
+      return;
+    }
+
+    setSubmitting(true);
+    if (!parsed.data.create_login) {
+      const { data: inserted, error } = await supabase
+        .from('students')
+        .insert({
+          college_id: tenant.id,
+          roll_number: parsed.data.roll_number,
+          full_name: parsed.data.full_name,
+          email: parsed.data.email.toLowerCase(),
+          branch: parsed.data.branch,
+          enrollment_year: parsed.data.enrollment_year,
+          semester: parsed.data.semester,
+        })
+        .select()
+        .single();
+      setSubmitting(false);
+
+      if (error) {
+        setActionError(error.message);
+        return;
+      }
+
+      await logAuditEvent({
+        action: 'STUDENT_CREATED',
+        targetType: 'student',
+        targetId: inserted.id,
+        metadata: { roll_number: parsed.data.roll_number, branch: parsed.data.branch },
+        tenantId: tenant.id,
+      });
+    } else {
+      const { data, error } = await supabase.functions.invoke('manage-users', {
+        body: {
+          action: 'create_student',
+          ...parsed.data,
+          password: parsed.data.password || undefined,
+        },
+      });
+      setSubmitting(false);
+
+      if (error || data?.error) {
+        setActionError(data?.error ?? error?.message ?? 'Failed to add student');
+        return;
+      }
+    }
+
+    setShowAddModal(false);
+    setNewStu({
+      full_name: '',
+      email: '',
+      password: '',
+      roll_number: '',
+      branch: 'Computer Science',
+      enrollment_year: 2026,
+      semester: 1,
+      create_login: false,
+    });
+    fetchStudents();
+  };
+
+  const openEditModal = (stu: StudentRecord) => {
+    setActionError(null);
+    setEditingStudent(stu);
+    setEditStu({
+      full_name: stu.full_name,
+      branch: stu.branch,
+      semester: stu.semester,
+      cgpa: Number(stu.cgpa),
+      attendance_pct: Number(stu.attendance_pct),
+      fee_status: stu.fee_status,
+      status: stu.status,
+    });
+  };
+
+  const handleUpdateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tenant || !editingStudent) return;
+    setActionError(null);
+
+    const parsed = EditStudentSchema.safeParse(editStu);
+    if (!parsed.success) {
+      setActionError(parsed.error.issues.map((i) => i.message).join('; '));
+      return;
+    }
+
+    setSubmitting(true);
+    const { error } = await supabase
+      .from('students')
+      .update(parsed.data)
+      .eq('id', editingStudent.id)
+      .eq('college_id', tenant.id);
+    setSubmitting(false);
+
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'STUDENT_UPDATED',
+      targetType: 'student',
+      targetId: editingStudent.id,
+      metadata: { roll_number: editingStudent.roll_number, fee_status: parsed.data.fee_status },
+      tenantId: tenant.id,
+    });
+
+    setEditingStudent(null);
+    fetchStudents();
+  };
+
+  const handleExportCurrentPageCsv = () => {
+    if (rows.length === 0) return;
+    const headers = ['roll_number', 'full_name', 'email', 'branch', 'semester', 'cgpa', 'attendance_pct', 'fee_status', 'status'];
+    const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => escape(r[h as keyof StudentRecord])).join(',')),
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${tenant?.slug ?? 'campus'}-students-page-${page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvFile = async (file: File | undefined) => {
+    if (!file) return;
+    setCsvReport(null);
+    const text = await file.text();
+    const parsed = parseCsvText(text);
+    setCsvRows(parsed);
+
+    const errs: string[] = [];
+    parsed.slice(0, 200).forEach((row, idx) => {
+      const check = StudentCsvRowSchema.safeParse(row);
+      if (!check.success) {
+        errs.push(`Row ${idx + 1}: ${check.error.issues[0]?.message ?? 'Invalid data'}`);
+      }
+    });
+    setCsvValidationErrs(errs.slice(0, 10));
+  };
+
+  const handleBulkUpload = async () => {
+    if (csvRows.length === 0) return;
+    setSubmitting(true);
+    setActionError(null);
+    const { data, error } = await supabase.functions.invoke('bulk-import-students', {
+      body: { rows: csvRows },
+    });
+    setSubmitting(false);
+    if (error || data?.error) {
+      setActionError(data?.error ?? error?.message ?? 'Import failed');
+      return;
+    }
+    setCsvReport(data);
+    fetchStudents();
+  };
+
+  const downloadTemplate = () => {
+    const blob = new Blob([SAMPLE_STUDENT_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'campusos-students-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="cos-card p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold flex items-center gap-2">
+            <Users className="h-6 w-6 cos-primary-text" />
+            {role === 'faculty' ? 'Enrolled Course Students' : 'Student Directory'}
+          </h1>
+          <p className="text-xs cos-text-muted mt-1">
+            {totalCount.toLocaleString()} records matched •{' '}
+            {queryMs !== null && (
+              <span className="font-mono-code cos-secondary-text">Query: {queryMs}ms</span>
+            )}{' '}
+            • Indexed via <code className="font-mono-code">pg_trgm</code> GIN + B-tree keyset seek (25/page)
+          </p>
+        </div>
+
+        {role === 'college_admin' && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleExportCurrentPageCsv}
+              disabled={rows.length === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border cos-border cos-surface-muted text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <Download className="h-4 w-4 cos-accent-text" /> Export Page (CSV)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCsvReport(null);
+                setCsvRows([]);
+                setShowCsvModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border cos-border cos-surface-muted text-xs font-semibold cursor-pointer"
+            >
+              <Upload className="h-4 w-4 cos-secondary-text" /> CSV Bulk Import
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                setShowAddModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-4 w-4" /> Add Student
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Filters Bar */}
+      <div className="cos-card p-4 space-y-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="lg:col-span-2 relative">
+            <Search className="h-4 w-4 cos-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search 10,000+ students by name, roll number, or email…"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+            />
+          </div>
+
+          <select
+            value={branch}
+            onChange={(e) => {
+              setPage(1);
+              setUseCursorNext(false);
+              setBranch(e.target.value);
+            }}
+            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
+          >
+            <option value="">All Branches</option>
+            {branches.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={semester}
+            onChange={(e) => {
+              setPage(1);
+              setUseCursorNext(false);
+              setSemester(e.target.value);
+            }}
+            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
+          >
+            <option value="">All Semesters</option>
+            {semesters.map((sem) => (
+              <option key={sem} value={String(sem)}>
+                Semester {sem}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex gap-2">
+            <select
+              value={feeStatus}
+              onChange={(e) => {
+                setPage(1);
+                setUseCursorNext(false);
+                setFeeStatus(e.target.value as '' | FeeStatus);
+              }}
+              className="flex-1 px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
+            >
+              <option value="">All Fees</option>
+              <option value="paid">Paid</option>
+              <option value="partial">Partial</option>
+              <option value="pending">Pending</option>
+              <option value="overdue">Overdue</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setPage(1);
+                setUseCursorNext(false);
+                setSortBy(e.target.value);
+              }}
+              className="flex-1 px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
+            >
+              <option value="name_asc">Name A–Z</option>
+              <option value="name_desc">Name Z–A</option>
+              <option value="cgpa_desc">Highest CGPA</option>
+              <option value="roll_asc">Roll Number</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setPage(1);
+              setUseCursorNext(false);
+              setBelow75Only((v) => !v);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              below75Only ? 'cos-alert-warning' : 'cos-border cos-surface-muted cos-text-muted hover:cos-text'
+            }`}
+          >
+            Attendance Below 75%
+          </button>
+          {below75Only && (
+            <span className="text-[11px] cos-text-muted">
+              Server-side filter active: showing students with attendance &lt; 75% (25/page)
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Error Banner */}
+      {fetchError && (
+        <div className="p-4 rounded-xl border cos-alert-danger text-xs font-medium">
+          Database query error: {fetchError}
+        </div>
+      )}
+
+      {/* Data Table */}
+      <div className="cos-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="cos-surface-muted border-b cos-border text-xs uppercase cos-text-muted">
+              <tr>
+                <th className="px-4 py-3">Roll No</th>
+                <th className="px-4 py-3">Full Name</th>
+                <th className="px-4 py-3">Branch</th>
+                <th className="px-4 py-3">Semester</th>
+                <th className="px-4 py-3">CGPA</th>
+                <th className="px-4 py-3">Attendance</th>
+                <th className="px-4 py-3">Fee Status</th>
+                {role === 'college_admin' && <th className="px-4 py-3 text-right">Edit</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y cos-border">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-12 text-center cos-text-muted text-sm">
+                    Querying indexed Postgres student partition…
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-12 text-center cos-text-muted text-sm">
+                    No matching student records found.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((stu) => (
+                  <tr key={stu.id} className="hover:opacity-90">
+                    <td className="px-4 py-3 font-mono-code text-xs cos-primary-text font-semibold">
+                      {stu.roll_number}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold">{stu.full_name}</div>
+                      <div className="text-xs cos-text-muted">{stu.email}</div>
+                    </td>
+                    <td className="px-4 py-3 text-xs">{stu.branch}</td>
+                    <td className="px-4 py-3 text-xs font-mono-code">Sem {stu.semester}</td>
+                    <td className="px-4 py-3 font-mono-code font-semibold">{Number(stu.cgpa).toFixed(2)}</td>
+                    <td className="px-4 py-3 font-mono-code text-xs">{Number(stu.attendance_pct).toFixed(1)}%</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                          stu.fee_status === 'paid'
+                            ? 'cos-badge-success'
+                            : stu.fee_status === 'partial'
+                            ? 'cos-badge-warning'
+                            : stu.fee_status === 'overdue'
+                            ? 'cos-badge-danger'
+                            : 'cos-badge-info'
+                        }`}
+                      >
+                        {stu.fee_status}
+                      </span>
+                    </td>
+                    {role === 'college_admin' && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(stu)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border cos-surface-muted text-xs font-medium hover:opacity-90 cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" /> Edit
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Controls */}
+        <div className="px-4 py-3 border-t cos-border flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="cos-text-muted">
+            Page <strong>{page}</strong> of <strong>{totalPages.toLocaleString()}</strong> ({totalCount.toLocaleString()} total)
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page <= 1}
+              onClick={() => {
+                setUseCursorNext(false);
+                setPage((p) => Math.max(1, p - 1));
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </button>
+
+            <input
+              type="number"
+              min={1}
+              max={totalPages}
+              value={page}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                if (val >= 1 && val <= totalPages) {
+                  setUseCursorNext(false);
+                  setPage(val);
+                }
+              }}
+              className="w-16 px-2 py-1 rounded-lg border cos-border cos-surface-muted text-center font-mono-code"
+              title="Jump to page"
+            />
+
+            <button
+              disabled={page >= totalPages}
+              onClick={handleCursorNext}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              Next {sortBy === 'name_asc' && !below75Only ? '(Keyset)' : ''} <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Add Student Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="cos-card max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Enroll New Student</h2>
+              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {actionError && (
+              <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+                {actionError}
+              </div>
+            )}
+            <form onSubmit={handleCreateStudent} className="space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Full Name"
+                  value={newStu.full_name}
+                  onChange={(e) => setNewStu({ ...newStu, full_name: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  placeholder="Roll Number (e.g. AIT-2026-88001)"
+                  value={newStu.roll_number}
+                  onChange={(e) => setNewStu({ ...newStu, roll_number: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="Institutional Email"
+                  value={newStu.email}
+                  onChange={(e) => setNewStu({ ...newStu, email: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  placeholder="Branch"
+                  value={newStu.branch}
+                  onChange={(e) => setNewStu({ ...newStu, branch: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  type="number"
+                  placeholder="Year"
+                  value={newStu.enrollment_year}
+                  onChange={(e) => setNewStu({ ...newStu, enrollment_year: Number(e.target.value) })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={12}
+                  placeholder="Semester"
+                  value={newStu.semester}
+                  onChange={(e) => setNewStu({ ...newStu, semester: Number(e.target.value) })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={newStu.create_login}
+                  onChange={(e) => setNewStu({ ...newStu, create_login: e.target.checked })}
+                />
+                Provision Supabase Auth login account via Edge Function
+              </label>
+              {newStu.create_login && (
+                <input
+                  type="password"
+                  placeholder="Initial Password (leave blank to auto-generate)"
+                  value={newStu.password}
+                  onChange={(e) => setNewStu({ ...newStu, password: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 rounded-xl border cos-border text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+                >
+                  {submitting ? 'Creating…' : 'Create Student'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Student Modal */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="cos-card max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">
+                Edit Student ({editingStudent.roll_number})
+              </h2>
+              <button onClick={() => setEditingStudent(null)} className="p-1 rounded-lg hover:cos-surface-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {actionError && (
+              <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+                {actionError}
+              </div>
+            )}
+            <form onSubmit={handleUpdateStudent} className="space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">Full Name</span>
+                  <input
+                    required
+                    value={editStu.full_name}
+                    onChange={(e) => setEditStu({ ...editStu, full_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">Branch</span>
+                  <input
+                    required
+                    value={editStu.branch}
+                    onChange={(e) => setEditStu({ ...editStu, branch: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">Semester</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={editStu.semester}
+                    onChange={(e) => setEditStu({ ...editStu, semester: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">CGPA (0–4)</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    max={4}
+                    value={editStu.cgpa}
+                    onChange={(e) => setEditStu({ ...editStu, cgpa: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">Attendance %</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={100}
+                    value={editStu.attendance_pct}
+                    onChange={(e) => setEditStu({ ...editStu, attendance_pct: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold">Fee Status</span>
+                  <select
+                    value={editStu.fee_status}
+                    onChange={(e) => setEditStu({ ...editStu, fee_status: e.target.value as FeeStatus })}
+                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  >
+                    <option value="paid">Paid</option>
+                    <option value="partial">Partial</option>
+                    <option value="pending">Pending</option>
+                    <option value="overdue">Overdue</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  className="px-4 py-2 rounded-xl border cos-border text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+                >
+                  {submitting ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CSV Bulk Import Modal */}
+      {showCsvModal && (
+        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="cos-card max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 cos-secondary-text" /> Bulk Student CSV Import
+              </h2>
+              <button onClick={() => setShowCsvModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs cos-text-muted">
+              Rows are Zod-validated on both client and Edge Function, batch-inserted into your college partition, and logged in the immutable audit trail.
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={downloadTemplate}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cos-border text-xs font-medium cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" /> Download Sample CSV
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cos-primary-bg text-xs font-semibold cursor-pointer">
+                <Upload className="h-3.5 w-3.5" /> Select CSV File
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => handleCsvFile(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+
+            {csvRows.length > 0 && (
+              <div className="p-3 rounded-xl cos-surface-muted border cos-border text-xs space-y-1">
+                <div className="font-semibold">
+                  Parsed {csvRows.length.toLocaleString()} rows ready for server-side import.
+                </div>
+                {csvValidationErrs.length > 0 && (
+                  <div className="cos-warning-text space-y-0.5">
+                    {csvValidationErrs.map((e, i) => (
+                      <div key={i}>{e}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {actionError && (
+              <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+                {actionError}
+              </div>
+            )}
+
+            {csvReport && (
+              <div className="p-3.5 rounded-xl border cos-alert-success text-xs space-y-1">
+                <div className="font-bold cos-success-text flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4" /> Import Complete & Audited
+                </div>
+                <div>
+                  Submitted: <strong>{csvReport.submitted}</strong> • Inserted:{' '}
+                  <strong>{csvReport.inserted}</strong> • Skipped/Invalid:{' '}
+                  <strong>{csvReport.skippedOrInvalid}</strong>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCsvModal(false)}
+                className="px-4 py-2 rounded-xl border cos-border text-xs"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={submitting || csvRows.length === 0}
+                onClick={handleBulkUpload}
+                className="px-4 py-2 rounded-xl cos-secondary-bg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {submitting ? 'Importing Batch…' : `Import ${csvRows.length} Rows`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

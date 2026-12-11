@@ -1,0 +1,416 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, CheckSquare, Megaphone, Save } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { NoticeEventFormSchema } from '../../lib/schemas';
+import { supabase } from '../../lib/supabase';
+import type { AttendanceStatus, CourseRecord, NoticeKind, TenantBranding } from '../../types/domain';
+
+interface FacultyStudentRow {
+  student_id: string;
+  roll_number: string;
+  full_name: string;
+  branch: string;
+  semester: number;
+}
+
+export const FacultyWorkspacePanel: React.FC<{
+  tenant: TenantBranding;
+  onNoticePublished?: () => void;
+}> = ({ tenant, onNoticePublished }) => {
+  const { user, profile, logAuditEvent } = useAuth();
+
+  // Bulk Attendance State
+  const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [semesterFilter, setSemesterFilter] = useState('');
+  const [sessionDate, setSessionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [roster, setRoster] = useState<FacultyStudentRow[]>([]);
+  const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({});
+  const [savingAtt, setSavingAtt] = useState(false);
+  const [attMsg, setAttMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Targeted Notice Broadcaster State
+  const [noticeForm, setNoticeForm] = useState({
+    kind: 'notice' as NoticeKind,
+    category: 'Computer Science',
+    title: '',
+    body: '',
+    is_pinned: false,
+  });
+  const [sendingNotice, setSendingNotice] = useState(false);
+  const [noticeMsg, setNoticeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from('courses')
+      .select('*')
+      .eq('faculty_id', user.id)
+      .order('code')
+      .then(({ data }) => {
+        const list = (data as CourseRecord[]) ?? [];
+        setCourses(list);
+        if (list.length > 0 && !selectedCourseId) {
+          setSelectedCourseId(list[0].id);
+        }
+      });
+  }, [user, selectedCourseId]);
+
+  const loadRoster = useCallback(async () => {
+    if (!selectedCourseId) {
+      setRoster([]);
+      return;
+    }
+
+    const [{ data: enr }, { data: existing }] = await Promise.all([
+      supabase
+        .from('enrollments')
+        .select('student_id, students(roll_number, full_name, branch, semester)')
+        .eq('course_id', selectedCourseId)
+        .range(0, 24),
+      supabase
+        .from('attendance_logs')
+        .select('student_id, status')
+        .eq('course_id', selectedCourseId)
+        .eq('session_date', sessionDate),
+    ]);
+
+    const rows: FacultyStudentRow[] = (enr ?? [])
+      .map((r: Record<string, unknown>) => {
+        const s = r.students as {
+          roll_number?: string;
+          full_name?: string;
+          branch?: string;
+          semester?: number;
+        } | null;
+        return {
+          student_id: String(r.student_id),
+          roll_number: s?.roll_number ?? '',
+          full_name: s?.full_name ?? '',
+          branch: s?.branch ?? '',
+          semester: Number(s?.semester ?? 1),
+        };
+      })
+      .filter((r) => {
+        if (branchFilter && r.branch !== branchFilter) return false;
+        if (semesterFilter && r.semester !== Number(semesterFilter)) return false;
+        return true;
+      });
+
+    setRoster(rows);
+
+    const init: Record<string, AttendanceStatus> = {};
+    rows.forEach((r) => (init[r.student_id] = 'present'));
+    (existing ?? []).forEach((rec: { student_id: string; status: AttendanceStatus }) => {
+      init[rec.student_id] = rec.status;
+    });
+    setMarks(init);
+  }, [selectedCourseId, sessionDate, branchFilter, semesterFilter]);
+
+  useEffect(() => {
+    loadRoster();
+  }, [loadRoster]);
+
+  const setAllStatus = (st: AttendanceStatus) => {
+    const next: Record<string, AttendanceStatus> = {};
+    roster.forEach((r) => (next[r.student_id] = st));
+    setMarks(next);
+  };
+
+  const handleBatchSubmitAttendance = async () => {
+    if (!user || !selectedCourseId || roster.length === 0) return;
+    setSavingAtt(true);
+    setAttMsg(null);
+
+    const payload = roster.map((r) => ({
+      college_id: tenant.id,
+      course_id: selectedCourseId,
+      student_id: r.student_id,
+      session_date: sessionDate,
+      status: marks[r.student_id] ?? 'present',
+      marked_by: user.id,
+    }));
+
+    const { error } = await supabase
+      .from('attendance_logs')
+      .upsert(payload, { onConflict: 'college_id,course_id,student_id,session_date' });
+
+    setSavingAtt(false);
+    if (error) {
+      setAttMsg({ type: 'err', text: error.message });
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'ATTENDANCE_BATCH_MARKED',
+      targetType: 'course',
+      targetId: selectedCourseId,
+      metadata: { session_date: sessionDate, students_count: payload.length },
+      tenantId: tenant.id,
+    });
+    setAttMsg({ type: 'ok', text: `Batch attendance saved for ${payload.length} student(s).` });
+  };
+
+  const handleBroadcastNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setNoticeMsg(null);
+
+    const parsed = NoticeEventFormSchema.safeParse(noticeForm);
+    if (!parsed.success) {
+      setNoticeMsg({ type: 'err', text: parsed.error.issues.map((i) => i.message).join('; ') });
+      return;
+    }
+
+    setSendingNotice(true);
+    const { error } = await supabase.from('notices').insert({
+      college_id: tenant.id,
+      kind: parsed.data.kind,
+      category: parsed.data.category,
+      title: parsed.data.title,
+      body: parsed.data.body,
+      is_pinned: parsed.data.is_pinned,
+      created_by: user.id,
+      author_name: profile?.full_name ?? 'Faculty Member',
+    });
+    setSendingNotice(false);
+
+    if (error) {
+      setNoticeMsg({ type: 'err', text: error.message });
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'NOTICE_BROADCAST',
+      targetType: 'notice',
+      metadata: { category: parsed.data.category, title: parsed.data.title },
+      tenantId: tenant.id,
+    });
+
+    setNoticeForm({ kind: 'notice', category: 'Computer Science', title: '', body: '', is_pinned: false });
+    setNoticeMsg({ type: 'ok', text: `Targeted notice broadcast to ${parsed.data.category}!` });
+    onNoticePublished?.();
+  };
+
+  const branches = Array.from(new Set(courses.map((c) => c.branch)));
+  const semesters = Array.from(new Set(courses.map((c) => c.semester))).sort((a, b) => a - b);
+
+  return (
+    <div className="grid lg:grid-cols-12 gap-6" data-testid="faculty-workspace-panel">
+      {/* 1. Bulk Attendance Marker */}
+      <div className="lg:col-span-7 cos-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-lg flex items-center gap-2">
+              <CheckSquare className="h-5 w-5 cos-primary-text" /> Bulk Attendance Marker
+            </h2>
+            <p className="text-xs cos-text-muted">Filter by Subject, Branch & Semester → fast batch submit</p>
+          </div>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAllStatus('present')}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cos-badge-success cursor-pointer"
+            >
+              All Present
+            </button>
+            <button
+              type="button"
+              onClick={() => setAllStatus('absent')}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cos-badge-danger cursor-pointer"
+            >
+              All Absent
+            </button>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-4 gap-2.5">
+          <select
+            value={selectedCourseId}
+            onChange={(e) => setSelectedCourseId(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+            aria-label="Select Subject"
+          >
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} — {c.title}
+              </option>
+            ))}
+          </select>
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+            aria-label="Filter Branch"
+          >
+            <option value="">All Branches</option>
+            {branches.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+          <select
+            value={semesterFilter}
+            onChange={(e) => setSemesterFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+            aria-label="Filter Semester"
+          >
+            <option value="">All Sem</option>
+            {semesters.map((s) => (
+              <option key={s} value={String(s)}>
+                Sem {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {attMsg && (
+          <div className={`p-3 rounded-xl border text-xs font-medium ${attMsg.type === 'ok' ? 'cos-alert-success' : 'cos-alert-danger'}`}>
+            {attMsg.text}
+          </div>
+        )}
+
+        <div className="overflow-x-auto border cos-border rounded-xl">
+          <table className="w-full text-left text-xs">
+            <thead className="cos-surface-muted border-b cos-border uppercase cos-text-muted">
+              <tr>
+                <th className="px-3 py-2.5">Student</th>
+                <th className="px-3 py-2.5">Branch / Sem</th>
+                <th className="px-3 py-2.5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y cos-border">
+              {roster.map((stu) => (
+                <tr key={stu.student_id}>
+                  <td className="px-3 py-2.5">
+                    <div className="font-semibold">{stu.full_name}</div>
+                    <div className="font-mono-code text-[11px] cos-primary-text">{stu.roll_number}</div>
+                  </td>
+                  <td className="px-3 py-2.5 cos-text-muted">
+                    {stu.branch} • Sem {stu.semester}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <div className="inline-flex gap-1">
+                      {(['present', 'absent', 'late'] as AttendanceStatus[]).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setMarks({ ...marks, [stu.student_id]: st })}
+                          className={`px-2 py-1 rounded-lg capitalize border cursor-pointer ${
+                            marks[stu.student_id] === st
+                              ? 'cos-primary-bg border-transparent font-semibold'
+                              : 'cos-border cos-surface-muted opacity-75'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {roster.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center cos-text-muted">
+                    No enrolled students matched these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <input
+            type="date"
+            value={sessionDate}
+            onChange={(e) => setSessionDate(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border cos-border cos-surface-muted text-xs"
+          />
+          <button
+            type="button"
+            disabled={savingAtt || roster.length === 0}
+            onClick={handleBatchSubmitAttendance}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {savingAtt ? 'Submitting…' : `Batch Submit (${roster.length})`}
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Targeted Notice Broadcaster */}
+      <form onSubmit={handleBroadcastNotice} className="lg:col-span-5 cos-card p-5 space-y-4">
+        <div>
+          <h2 className="font-display font-bold text-lg flex items-center gap-2">
+            <Megaphone className="h-5 w-5 cos-secondary-text" /> Targeted Notice Broadcaster
+          </h2>
+          <p className="text-xs cos-text-muted">Zod-validated bulletin scoped to target branch or campus-wide</p>
+        </div>
+
+        {noticeMsg && (
+          <div className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 ${noticeMsg.type === 'ok' ? 'cos-alert-success' : 'cos-alert-danger'}`}>
+            <Check className="h-3.5 w-3.5 shrink-0" /> {noticeMsg.text}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <select
+              value={noticeForm.kind}
+              onChange={(e) => setNoticeForm({ ...noticeForm, kind: e.target.value as NoticeKind })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+            >
+              <option value="notice">Official Notice</option>
+              <option value="announcement">Announcement</option>
+              <option value="event">Academic Event</option>
+            </select>
+            <input
+              required
+              placeholder="Target Branch / Category"
+              value={noticeForm.category}
+              onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+            />
+          </div>
+
+          <input
+            required
+            placeholder="Notice Headline"
+            value={noticeForm.title}
+            onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+          />
+
+          <textarea
+            required
+            rows={4}
+            placeholder="Write instructions, assignment deadlines, or lab schedules…"
+            value={noticeForm.body}
+            onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+          />
+
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={noticeForm.is_pinned}
+              onChange={(e) => setNoticeForm({ ...noticeForm, is_pinned: e.target.checked })}
+            />
+            Pin notice to top of student feeds
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={sendingNotice}
+          className="w-full py-2.5 rounded-xl cos-secondary-bg text-xs font-semibold cursor-pointer disabled:opacity-50"
+        >
+          {sendingNotice ? 'Broadcasting…' : 'Broadcast Targeted Notice'}
+        </button>
+      </form>
+    </div>
+  );
+};

@@ -1,0 +1,329 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { BookOpen, Plus, UserPlus, Users, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useTenant } from '../contexts/TenantContext';
+import { CourseFormSchema } from '../lib/schemas';
+import { supabase } from '../lib/supabase';
+import type { CourseRecord, StudentRecord, UserProfile } from '../types/domain';
+
+export const CoursesPage: React.FC = () => {
+  const { tenant } = useTenant();
+  const { role, user, logAuditEvent } = useAuth();
+
+  const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [facultyList, setFacultyList] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [enrollCourse, setEnrollCourse] = useState<CourseRecord | null>(null);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [foundStudents, setFoundStudents] = useState<StudentRecord[]>([]);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    code: '',
+    title: '',
+    branch: 'Computer Science',
+    credits: 3,
+    semester: 1,
+    faculty_id: '',
+    room: '',
+    description: '',
+  });
+
+  const loadCourses = useCallback(async () => {
+    if (!tenant) return;
+    setLoading(true);
+    let q = supabase
+      .from('courses')
+      .select('*, faculty:profiles!courses_faculty_id_fkey(full_name, email)')
+      .order('code', { ascending: true });
+
+    if (role === 'faculty' && user) {
+      q = q.eq('faculty_id', user.id);
+    }
+
+    const [{ data: cData }, { data: fData }] = await Promise.all([
+      q,
+      supabase.from('profiles').select('*').eq('role', 'faculty'),
+    ]);
+
+    setCourses((cData as CourseRecord[]) ?? []);
+    setFacultyList((fData as UserProfile[]) ?? []);
+    setLoading(false);
+  }, [tenant, role, user]);
+
+  useEffect(() => {
+    loadCourses();
+  }, [loadCourses]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tenant) return;
+    setErrMsg(null);
+    const parsed = CourseFormSchema.safeParse(form);
+    if (!parsed.success) {
+      setErrMsg(parsed.error.issues.map((i) => i.message).join('; '));
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('courses')
+      .insert({
+        college_id: tenant.id,
+        code: parsed.data.code.toUpperCase(),
+        title: parsed.data.title,
+        branch: parsed.data.branch,
+        credits: parsed.data.credits,
+        semester: parsed.data.semester,
+        faculty_id: parsed.data.faculty_id || null,
+        room: parsed.data.room || null,
+        description: parsed.data.description || null,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'COURSE_CREATED',
+      targetType: 'course',
+      targetId: data.id,
+      metadata: { code: data.code },
+      tenantId: tenant.id,
+    });
+
+    setShowCreate(false);
+    setForm({ code: '', title: '', branch: 'Computer Science', credits: 3, semester: 1, faculty_id: '', room: '', description: '' });
+    loadCourses();
+  };
+
+  useEffect(() => {
+    if (!enrollCourse || studentSearch.trim().length < 2) {
+      setFoundStudents([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase.rpc('search_students_paginated', {
+        p_search: studentSearch.trim(),
+        p_page: 1,
+        p_page_size: 8,
+      });
+      setFoundStudents((data?.items as StudentRecord[]) ?? []);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [enrollCourse, studentSearch]);
+
+  const enrollStudent = async (studentId: string) => {
+    if (!tenant || !enrollCourse) return;
+    const { error } = await supabase.from('enrollments').insert({
+      college_id: tenant.id,
+      course_id: enrollCourse.id,
+      student_id: studentId,
+    });
+    if (error) setErrMsg(error.message);
+    else {
+      await logAuditEvent({
+        action: 'STUDENT_ENROLLED',
+        targetType: 'enrollment',
+        targetId: enrollCourse.id,
+        metadata: { student_id: studentId, course_code: enrollCourse.code },
+        tenantId: tenant.id,
+      });
+      setErrMsg(null);
+      alert('Student enrolled successfully.');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="cos-card p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold flex items-center gap-2">
+            <BookOpen className="h-6 w-6 cos-primary-text" />
+            {role === 'faculty' ? 'My Assigned Courses' : 'Courses & Enrollment'}
+          </h1>
+          <p className="text-xs cos-text-muted mt-1">
+            {role === 'faculty'
+              ? 'Scoped strictly to courses assigned to you.'
+              : 'Tenant-isolated academic catalog & course rosters.'}
+          </p>
+        </div>
+
+        {role === 'college_admin' && (
+          <button
+            onClick={() => setShowCreate(!showCreate)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4" /> New Course
+          </button>
+        )}
+      </div>
+
+      {errMsg && (
+        <div className="p-3 rounded-xl border cos-alert-danger text-xs">{errMsg}</div>
+      )}
+
+      {showCreate && role === 'college_admin' && (
+        <form onSubmit={handleCreate} className="cos-card p-5 space-y-4">
+          <div className="font-display font-bold text-sm">Create Course</div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <input
+              required
+              placeholder="Code (e.g. CS-415)"
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <input
+              required
+              placeholder="Course Title"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <input
+              required
+              placeholder="Branch"
+              value={form.branch}
+              onChange={(e) => setForm({ ...form, branch: e.target.value })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <input
+              type="number"
+              min={1}
+              max={8}
+              placeholder="Credits"
+              value={form.credits}
+              onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <select
+              value={form.faculty_id}
+              onChange={(e) => setForm({ ...form, faculty_id: e.target.value })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            >
+              <option value="">Assign Faculty (Optional)</option>
+              {facultyList.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.full_name}
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="Room (e.g. Turing Hall 204)"
+              value={form.room}
+              onChange={(e) => setForm({ ...form, room: e.target.value })}
+              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <input
+              placeholder="Brief Description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border cos-border text-xs">
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer">
+              Save Course
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <div className="cos-card p-8 text-center text-sm cos-text-muted">Loading courses…</div>
+      ) : (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {courses.map((c) => (
+            <div key={c.id} className="cos-card p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-code text-xs font-bold px-2.5 py-0.5 rounded-full cos-surface-muted cos-primary-text">
+                    {c.code}
+                  </span>
+                  <span className="text-xs cos-text-muted">{c.credits} Credits</span>
+                </div>
+                <h3 className="font-display font-bold text-base">{c.title}</h3>
+                <p className="text-xs cos-text-muted line-clamp-2">{c.description ?? 'Core curriculum course.'}</p>
+              </div>
+
+              <div className="pt-3 border-t cos-border space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="cos-text-muted">Branch</span>
+                  <span className="font-medium">{c.branch}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="cos-text-muted">Instructor</span>
+                  <span className="font-medium">{c.faculty?.full_name ?? 'TBA'}</span>
+                </div>
+                {c.room && (
+                  <div className="flex justify-between">
+                    <span className="cos-text-muted">Room</span>
+                    <span className="font-mono-code">{c.room}</span>
+                  </div>
+                )}
+
+                {role === 'college_admin' && (
+                  <button
+                    onClick={() => {
+                      setEnrollCourse(c);
+                      setStudentSearch('');
+                    }}
+                    className="w-full mt-2 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border cos-border cos-surface-muted hover:opacity-90 font-semibold cursor-pointer"
+                  >
+                    <UserPlus className="h-3.5 w-3.5 cos-secondary-text" /> Enroll Student
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Enroll Modal */}
+      {enrollCourse && (
+        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="cos-card max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-bold text-base flex items-center gap-2">
+                <Users className="h-4 w-4 cos-primary-text" /> Enroll in {enrollCourse.code}
+              </h2>
+              <button onClick={() => setEnrollCourse(null)} className="p-1">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <input
+              autoFocus
+              placeholder="Search student by name or ID code…"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+            />
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {foundStudents.map((s) => (
+                <div key={s.id} className="flex items-center justify-between p-2.5 rounded-xl cos-surface-muted border cos-border text-xs">
+                  <div>
+                    <div className="font-semibold">{s.full_name}</div>
+                    <div className="cos-text-muted font-mono-code">{s.roll_number}</div>
+                  </div>
+                  <button
+                    onClick={() => enrollStudent(s.id)}
+                    className="px-3 py-1 rounded-lg cos-primary-bg font-semibold cursor-pointer"
+                  >
+                    Enroll
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

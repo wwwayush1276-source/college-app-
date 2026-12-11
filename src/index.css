@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+:root {
+  --cos-primary: #6366f1;
+  --cos-secondary: #10b981;
+  --cos-accent: #38bdf8;
+  --cos-bg: #0b1120;
+  --cos-surface: #111827;
+  --cos-surface-muted: #1e293b;
+  --cos-text: #f8fafc;
+  --cos-text-muted: #94a3b8;
+  --cos-border: #1e293b;
+
+  /* Semantic theme tokens */
+  --cos-success: var(--cos-secondary);
+  --cos-info: var(--cos-accent);
+  --cos-warning: #d97706;
+  --cos-danger: #ef4444;
+  --cos-on-primary: #ffffff;
+  --cos-backdrop: rgba(0, 0, 0, 0.6);
+
+  --cos-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --cos-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --cos-font-mono: 'JetBrains Mono', monospace;
+  --cos-radius: 0.875rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--cos-bg);
+  color: var(--cos-text);
+  font-family: var(--cos-font-body);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--cos-font-display);
+}
+
+.font-mono-code {
+  font-family: var(--cos-font-mono);
+}
+
+/* White-label utility bindings */
+.cos-bg { background-color: var(--cos-bg); }
+.cos-surface { background-color: var(--cos-surface); }
+.cos-surface-muted { background-color: var(--cos-surface-muted); }
+.cos-text { color: var(--cos-text); }
+.cos-text-muted { color: var(--cos-text-muted); }
+.cos-border { border-color: var(--cos-border); }
+.cos-primary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
+.cos-primary-text { color: var(--cos-primary); }
+.cos-secondary-bg { background-color: var(--cos-secondary); color: var(--cos-on-primary); }
+.cos-secondary-text { color: var(--cos-secondary); }
+.cos-accent-text { color: var(--cos-accent); }
+
+.cos-success-text { color: var(--cos-success); }
+.cos-warning-text { color: var(--cos-warning); }
+.cos-danger-text { color: var(--cos-danger); }
+.cos-info-text { color: var(--cos-info); }
+
+.cos-badge-success {
+  background-color: color-mix(in srgb, var(--cos-success) 16%, transparent);
+  color: var(--cos-success);
+}
+.cos-badge-warning {
+  background-color: color-mix(in srgb, var(--cos-warning) 16%, transparent);
+  color: var(--cos-warning);
+}
+.cos-badge-danger {
+  background-color: color-mix(in srgb, var(--cos-danger) 16%, transparent);
+  color: var(--cos-danger);
+}
+.cos-badge-info {
+  background-color: color-mix(in srgb, var(--cos-info) 16%, transparent);
+  color: var(--cos-info);
+}
+
+.cos-alert-danger {
+  background-color: color-mix(in srgb, var(--cos-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--cos-danger) 40%, transparent);
+  color: var(--cos-danger);
+}
+.cos-alert-warning {
+  background-color: color-mix(in srgb, var(--cos-warning) 12%, transparent);
+  border-color: color-mix(in srgb, var(--cos-warning) 40%, transparent);
+  color: var(--cos-warning);
+}
+.cos-alert-success {
+  background-color: color-mix(in srgb, var(--cos-success) 12%, transparent);
+  border-color: color-mix(in srgb, var(--cos-success) 40%, transparent);
+  color: var(--cos-success);
+}
+
+.cos-card {
+  background-color: var(--cos-surface);
+  border: 1px solid var(--cos-border);
+  border-radius: var(--cos-radius);
+}
+
+.cos-header-bar {
+  background-color: color-mix(in srgb, var(--cos-bg) 90%, transparent);
+  border-color: var(--cos-border);
+}
+
+.cos-modal-backdrop {
+  background-color: var(--cos-backdrop);
+}
+
+.cos-gradient-text {
+  background-image: linear-gradient(90deg, var(--cos-primary), var(--cos-accent), var(--cos-secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cos-hero-mark {
+  background-image: linear-gradient(135deg, var(--cos-primary), var(--cos-secondary));
+  color: var(--cos-on-primary);
+}
+
+/* Preset-specific subtle enhancements */
+[data-preset="modern_dark"] .cos-card {
+  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7);
+}
+
+[data-preset="classic_academic"] .cos-card {
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.06);
+}
+
+[data-preset="minimalist_light"] .cos-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}

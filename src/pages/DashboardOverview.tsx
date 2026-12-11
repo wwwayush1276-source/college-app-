@@ -1,0 +1,373 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  Award,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  CreditCard,
+  FolderOpen,
+  MapPin,
+  Megaphone,
+  Palette,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useCollegeTheme } from '../context/CollegeThemeContext';
+import { supabase } from '../lib/supabase';
+import { DigitalQrIdCard } from '../components/DigitalQrIdCard';
+import { AdminAnalyticsPanel } from '../components/portals/AdminAnalyticsPanel';
+import { FacultyWorkspacePanel } from '../components/portals/FacultyWorkspacePanel';
+import { Target75Calculator } from '../components/portals/Target75Calculator';
+import type { NoticeEvent, StudentRecord } from '../types/domain';
+
+export const DashboardOverview: React.FC = () => {
+  const { college: tenant } = useCollegeTheme();
+  const { profile, role, user } = useAuth();
+  const location = useLocation();
+
+  const [metrics, setMetrics] = useState({
+    studentsCount: 0,
+    coursesCount: 0,
+    contentsCount: 0,
+    studentGpa: null as number | null,
+    pendingFeesCents: 0,
+    attendanceRate: null as number | null,
+  });
+  const [recentNotices, setRecentNotices] = useState<NoticeEvent[]>([]);
+  const [studentProfile, setStudentProfile] = useState<StudentRecord | null>(null);
+  const [branchOnlyNotices, setBranchOnlyNotices] = useState(true);
+
+  const loadDashboard = useCallback(async () => {
+    if (!tenant || !role || !user) return;
+
+    const [{ count: coursesCount }, { data: notices }, { count: contentsCount }] = await Promise.all([
+      supabase.from('courses').select('id', { count: 'exact', head: true }),
+      supabase
+        .from('notices')
+        .select('*')
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(0, 14),
+      supabase.from('campus_contents').select('id', { count: 'exact', head: true }),
+    ]);
+
+    let studentsCount = 0;
+    let studentGpa: number | null = null;
+    let pendingFeesCents = 0;
+    let attendanceRate: number | null = null;
+
+    if (role === 'college_admin' || role === 'faculty') {
+      const { count } = await supabase.from('students').select('id', { count: 'exact', head: true });
+      studentsCount = count ?? 0;
+    }
+
+    if (role === 'student') {
+      const [{ data: stu }, { data: fees }, { data: att }] = await Promise.all([
+        supabase
+          .from('students')
+          .select(
+            'id, college_id, user_id, roll_number, full_name, email, branch, semester, enrollment_year, cgpa, attendance_pct, fee_status, status, created_at'
+          )
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        supabase.from('fee_invoices').select('amount_cents, paid_cents, status'),
+        supabase.from('attendance_logs').select('status'),
+      ]);
+      const studentRow = (stu as StudentRecord | null) ?? null;
+      setStudentProfile(studentRow);
+      studentGpa = studentRow?.cgpa ?? null;
+      pendingFeesCents = (fees ?? []).reduce(
+        (sum, f) => sum + Math.max(0, Number(f.amount_cents) - Number(f.paid_cents)),
+        0
+      );
+      if (studentRow && typeof studentRow.attendance_pct === 'number') {
+        attendanceRate = Number(studentRow.attendance_pct);
+      } else if (att && att.length > 0) {
+        const present = att.filter((a) => a.status === 'present' || a.status === 'late').length;
+        attendanceRate = Math.round((present / att.length) * 100);
+      }
+    }
+
+    setMetrics({
+      studentsCount,
+      coursesCount: coursesCount ?? 0,
+      contentsCount: contentsCount ?? 0,
+      studentGpa,
+      pendingFeesCents,
+      attendanceRate,
+    });
+    setRecentNotices((notices as NoticeEvent[]) ?? []);
+  }, [tenant, role, user]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  if (!tenant || !role) return null;
+
+  const basePrefix = location.pathname.startsWith('/c/') ? `/c/${tenant.slug}` : `/${tenant.slug}`;
+  const mapPath = role === 'college_admin' ? 'admin/map' : role === 'student' ? 'student/map' : 'campus-map';
+
+  const visibleNotices =
+    role === 'student' && branchOnlyNotices && studentProfile
+      ? recentNotices.filter((n) => {
+          const cat = n.category.toLowerCase();
+          const branch = studentProfile.branch.toLowerCase();
+          return (
+            cat === branch ||
+            cat.includes(branch) ||
+            ['general', 'academics', 'examinations', 'campus event'].includes(cat)
+          );
+        })
+      : recentNotices;
+
+  return (
+    <div className="space-y-6">
+      {/* Welcome Banner */}
+      <div className="cos-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs font-semibold uppercase tracking-wider cos-primary-text">
+            {tenant.name} • {role.replace('_', ' ')}
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold">
+            Welcome back, {profile?.full_name ?? 'Member'}
+          </h1>
+          <p className="text-sm cos-text-muted">
+            Active UI Preset: <span className="font-semibold">{tenant.layout_preset.replace('_', ' ')}</span> • Strict tenant isolation enforced at Postgres RLS.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {role === 'college_admin' && (
+            <Link
+              to={`${basePrefix}/brand-studio`}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold"
+            >
+              <Palette className="h-4 w-4" /> Customize Brand & UI
+            </Link>
+          )}
+          <Link
+            to={`${basePrefix}/${mapPath}`}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border cos-border cos-surface-muted text-xs font-semibold"
+          >
+            <MapPin className="h-4 w-4 cos-secondary-text" /> Open Campus Map
+          </Link>
+        </div>
+      </div>
+
+      {/* Role-Specific KPI Row */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {role !== 'student' ? (
+          <Link
+            to={`${basePrefix}/${role === 'college_admin' ? 'admin/students' : 'students'}`}
+            className="cos-card p-5 hover:opacity-95 transition"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">
+                {role === 'faculty' ? 'My Course Students' : 'Enrolled Students'}
+              </span>
+              <Users className="h-4 w-4 cos-primary-text" />
+            </div>
+            <div className="font-display text-3xl font-bold mt-2">
+              {metrics.studentsCount.toLocaleString()}
+            </div>
+            <div className="text-[11px] cos-text-muted mt-1">Indexed pg_trgm search active</div>
+          </Link>
+        ) : (
+          <Link to={`${basePrefix}/grades`} className="cos-card p-5 hover:opacity-95 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">Cumulative CGPA</span>
+              <Award className="h-4 w-4 cos-primary-text" />
+            </div>
+            <div className="font-display text-3xl font-bold mt-2">
+              {metrics.studentGpa !== null ? metrics.studentGpa.toFixed(2) : '—'}
+            </div>
+            <div className="text-[11px] cos-text-muted mt-1">
+              {studentProfile ? `${studentProfile.branch} • Sem ${studentProfile.semester}` : 'Out of 4.00 scale'}
+            </div>
+          </Link>
+        )}
+
+        <Link to={`${basePrefix}/courses`} className="cos-card p-5 hover:opacity-95 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs cos-text-muted">Active Courses</span>
+            <BookOpen className="h-4 w-4 cos-secondary-text" />
+          </div>
+          <div className="font-display text-3xl font-bold mt-2">{metrics.coursesCount}</div>
+          <div className="text-[11px] cos-text-muted mt-1">View syllabus & rosters</div>
+        </Link>
+
+        {role === 'student' ? (
+          <Link to={`${basePrefix}/attendance`} className="cos-card p-5 hover:opacity-95 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">Attendance %</span>
+              <CheckCircle2 className="h-4 w-4 cos-secondary-text" />
+            </div>
+            <div className="font-display text-3xl font-bold mt-2">
+              {metrics.attendanceRate !== null ? `${metrics.attendanceRate.toFixed(1)}%` : '—'}
+            </div>
+            <div className="text-[11px] cos-text-muted mt-1">Open 75% Target Calculator →</div>
+          </Link>
+        ) : (
+          <Link to={`${basePrefix}/campus-content`} className="cos-card p-5 hover:opacity-95 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">Campus Resources</span>
+              <FolderOpen className="h-4 w-4 cos-accent-text" />
+            </div>
+            <div className="font-display text-3xl font-bold mt-2">{metrics.contentsCount}</div>
+            <div className="text-[11px] cos-text-muted mt-1">Tenant-isolated storage</div>
+          </Link>
+        )}
+
+        {role === 'student' ? (
+          <Link to={`${basePrefix}/fees`} className="cos-card p-5 hover:opacity-95 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">Fee Status</span>
+              <CreditCard className="h-4 w-4 cos-accent-text" />
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <span className="font-display text-2xl font-bold">
+                ${(metrics.pendingFeesCents / 100).toLocaleString()}
+              </span>
+              {studentProfile && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                    studentProfile.fee_status === 'paid'
+                      ? 'cos-badge-success'
+                      : studentProfile.fee_status === 'overdue'
+                      ? 'cos-badge-danger'
+                      : 'cos-badge-warning'
+                  }`}
+                >
+                  {studentProfile.fee_status}
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] cos-text-muted mt-1">View invoices & receipts</div>
+          </Link>
+        ) : (
+          <Link to={`${basePrefix}/timetable`} className="cos-card p-5 hover:opacity-95 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-xs cos-text-muted">Security Status</span>
+              <ShieldCheck className="h-4 w-4 cos-secondary-text" />
+            </div>
+            <div className="font-display text-xl font-bold mt-2">RLS Enforced</div>
+            <div className="text-[11px] cos-text-muted mt-1">Zero cross-tenant leakage</div>
+          </Link>
+        )}
+      </div>
+
+      {/* Role-Specific Deep Modules */}
+      {role === 'college_admin' && <AdminAnalyticsPanel tenant={tenant} basePrefix={basePrefix} />}
+
+      {role === 'faculty' && <FacultyWorkspacePanel tenant={tenant} onNoticePublished={loadDashboard} />}
+
+      {/* Notices + Student QR ID & Target Calculator / Quick Actions */}
+      <div className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 cos-card p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display font-bold text-lg flex items-center gap-2">
+              <Megaphone className="h-5 w-5 cos-primary-text" />
+              {role === 'student' ? 'Branch & Campus Notices' : 'Latest Notices & Events'}
+            </h2>
+            <div className="flex items-center gap-2">
+              {role === 'student' && studentProfile && (
+                <div className="inline-flex rounded-xl border cos-border cos-surface-muted p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setBranchOnlyNotices(true)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                      branchOnlyNotices ? 'cos-primary-bg' : 'cos-text-muted'
+                    }`}
+                  >
+                    {studentProfile.branch}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBranchOnlyNotices(false)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                      !branchOnlyNotices ? 'cos-primary-bg' : 'cos-text-muted'
+                    }`}
+                  >
+                    All
+                  </button>
+                </div>
+              )}
+              <Link to={`${basePrefix}/notices-events`} className="text-xs font-semibold cos-primary-text">
+                View All →
+              </Link>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {visibleNotices.length === 0 ? (
+              <p className="text-sm cos-text-muted">No notices posted for this filter yet.</p>
+            ) : (
+              visibleNotices.slice(0, 4).map((n) => (
+                <div key={n.id} className="p-4 rounded-xl cos-surface-muted border cos-border space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider cos-primary-text">
+                      {n.kind.replace('_', ' ')} • {n.category}
+                    </span>
+                    {n.is_pinned && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full cos-secondary-bg font-semibold">
+                        Pinned
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-semibold text-sm">{n.title}</div>
+                  <p className="text-xs cos-text-muted line-clamp-2">{n.body}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 space-y-6">
+          {role === 'student' && studentProfile && (
+            <>
+              <DigitalQrIdCard tenant={tenant} student={studentProfile} />
+              <Target75Calculator initialPct={studentProfile.attendance_pct} />
+            </>
+          )}
+
+          <div className="cos-card p-6 space-y-4">
+            <h2 className="font-display font-bold text-lg">Campus Quick Actions</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <Link
+                to={`${basePrefix}/timetable`}
+                className="p-4 rounded-xl cos-surface-muted border cos-border hover:opacity-90 space-y-1.5"
+              >
+                <CalendarClock className="h-5 w-5 cos-primary-text" />
+                <div className="font-semibold text-xs">Class Timetable</div>
+              </Link>
+              <Link
+                to={`${basePrefix}/campus-content`}
+                className="p-4 rounded-xl cos-surface-muted border cos-border hover:opacity-90 space-y-1.5"
+              >
+                <FolderOpen className="h-5 w-5 cos-secondary-text" />
+                <div className="font-semibold text-xs">Campus Content</div>
+              </Link>
+              <Link
+                to={`${basePrefix}/${mapPath}`}
+                className="p-4 rounded-xl cos-surface-muted border cos-border hover:opacity-90 space-y-1.5"
+              >
+                <MapPin className="h-5 w-5 cos-accent-text" />
+                <div className="font-semibold text-xs">Interactive Map</div>
+              </Link>
+              <Link
+                to={`${basePrefix}/notices-events`}
+                className="p-4 rounded-xl cos-surface-muted border cos-border hover:opacity-90 space-y-1.5"
+              >
+                <Megaphone className="h-5 w-5 cos-primary-text" />
+                <div className="font-semibold text-xs">Events & Contacts</div>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
