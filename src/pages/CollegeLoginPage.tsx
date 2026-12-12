@@ -69,10 +69,10 @@ export const CollegeLoginPage: React.FC = () => {
     : 'user@other-college.edu';
 
   const collegeSwitcher = colleges.length > 0 && (
-    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl cos-card text-xs">
+    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl cos-card text-xs max-w-full min-w-0">
       <Building2 className="h-3.5 w-3.5 cos-primary-text shrink-0" />
       <label htmlFor="college-selector" className="cos-text-muted font-semibold whitespace-nowrap">
-        Select Your College
+        College
       </label>
       <select
         id="college-selector"
@@ -81,7 +81,7 @@ export const CollegeLoginPage: React.FC = () => {
           setErrorMsg(null);
           navigate(`${makeBase(e.target.value)}/login`);
         }}
-        className="cos-surface-muted cos-text rounded-lg px-2 py-1 text-xs font-semibold border cos-border outline-none cursor-pointer"
+        className="cos-surface-muted cos-text rounded-lg px-2 py-1 text-xs font-semibold border cos-border outline-none cursor-pointer min-w-0 max-w-[190px] sm:max-w-[280px] truncate"
       >
         {colleges.map((c) => (
           <option key={c.id} value={c.slug}>
@@ -208,13 +208,13 @@ export const CollegeLoginPage: React.FC = () => {
   if (tenant.layout_preset === 'minimalist_light') {
     return (
       <div className="min-h-screen cos-bg cos-text flex flex-col justify-between p-4 sm:p-8" data-login-preset="minimalist_light">
-        <div className="max-w-2xl w-full mx-auto flex flex-wrap items-center justify-center gap-2.5 cos-surface border cos-border rounded-full px-4 py-2 shadow-md">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium cos-text-muted hover:cos-text">
+        <div className="max-w-3xl w-full mx-auto flex flex-wrap items-center justify-center gap-2.5 cos-surface border cos-border rounded-2xl sm:rounded-full px-4 py-2 shadow-md">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium cos-text-muted hover:cos-text whitespace-nowrap">
             <ArrowLeft className="h-3.5 w-3.5" /> Directory
           </Link>
-          <span className="cos-text-muted">•</span>
+          <span className="hidden sm:inline cos-text-muted">•</span>
           {collegeSwitcher}
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full cos-badge-info">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full cos-badge-info whitespace-nowrap">
             {presetCfg.label}
           </span>
         </div>
@@ -226,8 +226,8 @@ export const CollegeLoginPage: React.FC = () => {
               <div className="text-[11px] uppercase tracking-widest font-semibold cos-primary-text">
                 {tenant.short_name}
               </div>
-              <h1 className="font-display text-xl font-bold truncate">{tenant.name}</h1>
-              <p className="text-xs cos-text-muted truncate">{tenant.tagline}</p>
+              <h1 className="font-display text-lg sm:text-xl font-bold leading-snug">{tenant.name}</h1>
+              <p className="text-xs cos-text-muted mt-0.5">{tenant.tagline}</p>
             </div>
           </div>
 

@@ -66,37 +66,37 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen cos-bg cos-text">
       <header className="border-b cos-header-bar backdrop-blur sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl cos-hero-mark flex items-center justify-center font-bold shadow-lg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 shrink-0 rounded-xl cos-hero-mark flex items-center justify-center font-bold shadow-lg">
               <Layers className="h-5 w-5" />
             </div>
-            <div>
+            <div className="flex items-center flex-wrap gap-2 min-w-0">
               <span className="font-display font-extrabold text-lg tracking-tight">CampusOS</span>
-              <span className="ml-2 text-[11px] px-2 py-0.5 rounded-full cos-badge-info border cos-border">
+              <span className="hidden sm:inline-flex text-[11px] px-2 py-0.5 rounded-full cos-badge-info border cos-border whitespace-nowrap">
                 Multi-Tenant White-Label
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setReqMsg(null);
                 setShowRequestModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl cos-primary-bg text-xs font-semibold whitespace-nowrap cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
-              Register Your College
+              <Plus className="h-4 w-4 shrink-0" />
+              Register College
             </button>
             <Link
               to="/platform-admin/login"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl cos-surface border cos-border hover:cos-surface-muted text-xs font-semibold cos-text transition"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl cos-surface border cos-border hover:cos-surface-muted text-xs font-semibold cos-text whitespace-nowrap transition"
             >
-              <ShieldCheck className="h-4 w-4 cos-secondary-text" />
-              Platform Super Admin
+              <ShieldCheck className="h-4 w-4 cos-secondary-text shrink-0" />
+              Super Admin
             </Link>
           </div>
         </div>
@@ -379,7 +379,7 @@ export const LandingPage: React.FC = () => {
                   placeholder="Your Admin Email"
                   value={reqForm.requester_email}
                   onChange={(e) => setReqForm({ ...reqForm, requester_email: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
                 />
                 <input
                   type="text"
