@@ -1,27 +1,42 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { CollegeThemeProvider } from './context/CollegeThemeContext';
 import { RequireCollegeAuth, RequireSuperAdmin, TenantLoaderLayout } from './components/RouteGuards';
 import { TenantShell } from './components/shells/TenantShell';
 
-import { LandingPage } from './pages/LandingPage';
-import { CollegeLoginPage } from './pages/CollegeLoginPage';
-import { SuperAdminLoginPage } from './pages/SuperAdminLoginPage';
-import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
+const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
+const CollegeLoginPage = lazy(() => import('./pages/CollegeLoginPage').then((m) => ({ default: m.CollegeLoginPage })));
+const SuperAdminLoginPage = lazy(() =>
+  import('./pages/SuperAdminLoginPage').then((m) => ({ default: m.SuperAdminLoginPage }))
+);
+const SuperAdminDashboard = lazy(() =>
+  import('./pages/SuperAdminDashboard').then((m) => ({ default: m.SuperAdminDashboard }))
+);
+const DashboardOverview = lazy(() => import('./pages/DashboardOverview').then((m) => ({ default: m.DashboardOverview })));
+const StudentDirectoryPage = lazy(() =>
+  import('./pages/StudentDirectoryPage').then((m) => ({ default: m.StudentDirectoryPage }))
+);
+const CoursesPage = lazy(() => import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage })));
+const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })));
+const GradesPage = lazy(() => import('./pages/GradesPage').then((m) => ({ default: m.GradesPage })));
+const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
+const FeesPage = lazy(() => import('./pages/FeesPage').then((m) => ({ default: m.FeesPage })));
+const NoticesEventsPage = lazy(() => import('./pages/NoticesEventsPage').then((m) => ({ default: m.NoticesEventsPage })));
+const CampusContentPage = lazy(() => import('./pages/CampusContentPage').then((m) => ({ default: m.CampusContentPage })));
+const CampusMapPage = lazy(() => import('./pages/CampusMapPage').then((m) => ({ default: m.CampusMapPage })));
+const BrandStudioPage = lazy(() => import('./pages/BrandStudioPage').then((m) => ({ default: m.BrandStudioPage })));
+const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })));
 
-import { DashboardOverview } from './pages/DashboardOverview';
-import { StudentDirectoryPage } from './pages/StudentDirectoryPage';
-import { CoursesPage } from './pages/CoursesPage';
-import { AttendancePage } from './pages/AttendancePage';
-import { GradesPage } from './pages/GradesPage';
-import { TimetablePage } from './pages/TimetablePage';
-import { FeesPage } from './pages/FeesPage';
-import { NoticesEventsPage } from './pages/NoticesEventsPage';
-import { CampusContentPage } from './pages/CampusContentPage';
-import { CampusMapPage } from './pages/CampusMapPage';
-import { BrandStudioPage } from './pages/BrandStudioPage';
-import { AuditLogsPage } from './pages/AuditLogsPage';
+const PageLoadingFallback: React.FC = () => (
+  <div className="min-h-screen cos-bg cos-text flex items-center justify-center p-6">
+    <div className="cos-card p-8 flex flex-col items-center gap-3 text-center max-w-sm w-full">
+      <RefreshCw className="h-7 w-7 animate-spin cos-primary-text" />
+      <div className="font-display font-semibold">Loading CampusOS…</div>
+    </div>
+  </div>
+);
 
 const RoleDashboardRedirect: React.FC = () => {
   const { role } = useAuth();
@@ -97,25 +112,27 @@ export const App: React.FC = () => {
     <BrowserRouter>
       <CollegeThemeProvider>
         <AuthProvider>
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/admin/map" element={<TopLevelPortalRedirect subPath="admin/map" />} />
-            <Route path="/student/map" element={<TopLevelPortalRedirect subPath="student/map" />} />
-            <Route path="/admin" element={<TopLevelPortalRedirect />} />
-            <Route path="/admin/*" element={<TopLevelPortalRedirect />} />
-            <Route path="/student" element={<TopLevelPortalRedirect />} />
-            <Route path="/faculty" element={<TopLevelPortalRedirect />} />
-            <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
-            <Route element={<RequireSuperAdmin />}>
-              <Route path="/platform-admin" element={<SuperAdminDashboard />} />
-            </Route>
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/admin/map" element={<TopLevelPortalRedirect subPath="admin/map" />} />
+              <Route path="/student/map" element={<TopLevelPortalRedirect subPath="student/map" />} />
+              <Route path="/admin" element={<TopLevelPortalRedirect />} />
+              <Route path="/admin/*" element={<TopLevelPortalRedirect />} />
+              <Route path="/student" element={<TopLevelPortalRedirect />} />
+              <Route path="/faculty" element={<TopLevelPortalRedirect />} />
+              <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
+              <Route element={<RequireSuperAdmin />}>
+                <Route path="/platform-admin" element={<SuperAdminDashboard />} />
+              </Route>
 
-            {/* Support both /c/:collegeSlug/* and /:collegeSlug/* */}
-            <Route path="/c/:collegeSlug">{CollegePortalRoutes}</Route>
-            <Route path="/:collegeSlug">{CollegePortalRoutes}</Route>
+              {/* Support both /c/:collegeSlug/* and /:collegeSlug/* */}
+              <Route path="/c/:collegeSlug">{CollegePortalRoutes}</Route>
+              <Route path="/:collegeSlug">{CollegePortalRoutes}</Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </CollegeThemeProvider>
     </BrowserRouter>

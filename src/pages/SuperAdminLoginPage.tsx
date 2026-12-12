@@ -63,8 +63,9 @@ export const SuperAdminLoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Operator Email</label>
+              <label htmlFor="superadmin-login-email" className="text-xs font-semibold">Operator Email</label>
               <input
+                id="superadmin-login-email"
                 type="email"
                 required
                 value={email}
@@ -75,8 +76,9 @@ export const SuperAdminLoginPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Password</label>
+              <label htmlFor="superadmin-login-password" className="text-xs font-semibold">Password</label>
               <input
+                id="superadmin-login-password"
                 type="password"
                 required
                 value={password}

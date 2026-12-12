@@ -135,6 +135,7 @@ export const FeesPage: React.FC = () => {
         <form onSubmit={handleCreate} className="cos-card p-5 space-y-3">
           <div className="grid sm:grid-cols-3 gap-3">
             <input
+              aria-label="Search student name or code"
               placeholder="Search student name or code…"
               value={studentQuery}
               onChange={(e) => setStudentQuery(e.target.value)}
@@ -142,6 +143,7 @@ export const FeesPage: React.FC = () => {
             />
             <select
               required
+              aria-label="Select matched student"
               value={selectedStudentId}
               onChange={(e) => setSelectedStudentId(e.target.value)}
               className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -155,6 +157,7 @@ export const FeesPage: React.FC = () => {
             </select>
             <input
               required
+              aria-label="Invoice title"
               placeholder="Invoice Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -162,6 +165,7 @@ export const FeesPage: React.FC = () => {
             />
             <input
               required
+              aria-label="Academic term"
               placeholder="Term"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
@@ -171,12 +175,14 @@ export const FeesPage: React.FC = () => {
               <input
                 type="number"
                 min={1}
+                aria-label="Invoice amount in dollars"
                 value={amountDollars}
                 onChange={(e) => setAmountDollars(Number(e.target.value))}
                 className="w-28 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
               />
               <input
                 type="date"
+                aria-label="Invoice due date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 className="flex-1 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"

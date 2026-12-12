@@ -61,7 +61,8 @@ CampusOS is a multi-tenant, white-label college operating system built with **Vi
    npx supabase link --project-ref YOUR_PROJECT_REF
    npx supabase functions deploy bulk-import-students manage-users update-tenant-branding request-college
    ```
-4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`, then run `npm run dev`.
+4. Disable public self-signup on your hosted project in **Supabase Dashboard -> Authentication -> Providers -> Email -> Allow new users to sign up** (turn **off**). All accounts are provisioned by admins via the `manage-users` Edge Function (`supabase/config.toml` already sets `enable_signup = false` for local dev).
+5. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`, then run `npm run dev`.
 
 ---
 

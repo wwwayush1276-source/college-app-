@@ -1,10 +1,19 @@
 import { z } from 'https://esm.sh/zod@3.24.2';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
+import { isReservedSlug } from '../_shared/reservedSlugs.ts';
 
 const RequestCollegeSchema = z.object({
   college_name: z.string().trim().min(2).max(120),
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(2).max(48),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens')
+    .min(2)
+    .max(48)
+    .refine((s) => !isReservedSlug(s), (s) => ({
+      message: `Slug "${s}" is reserved by the platform. Please choose a different college slug.`,
+    })),
   short_name: z.string().trim().min(2).max(24),
   tagline: z.string().trim().max(180).default('Unified Campus Operating System'),
   layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light']).default('minimalist_light'),
@@ -147,7 +156,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ request: requestRow, email_sent: emailSent }, 201);
   } catch (err) {
     if (err instanceof z.ZodError) {
-      return jsonResponse({ error: 'Invalid request fields', details: err.flatten() }, 400);
+      return jsonResponse({ error: err.issues[0]?.message ?? 'Invalid request fields', details: err.flatten() }, 400);
     }
     return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error' }, 500);
   }

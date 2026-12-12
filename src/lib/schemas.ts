@@ -135,8 +135,31 @@ export const CampusMapSaveSchema = z.object({
   map_zones: z.array(CampusZoneSchema).max(100),
 });
 
+export const RESERVED_SLUGS = [
+  'admin',
+  'student',
+  'faculty',
+  'c',
+  'platform-admin',
+  'login',
+  'api',
+  'assets',
+  'dashboard',
+] as const;
+
+export const CollegeSlugSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens')
+  .min(2)
+  .max(48)
+  .refine(
+    (s) => !RESERVED_SLUGS.includes(s.toLowerCase() as (typeof RESERVED_SLUGS)[number]),
+    (s) => ({ message: `Slug "${s}" is reserved by the platform. Please choose a different college slug.` })
+  );
+
 export const OnboardCollegeSchema = z.object({
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens').min(2).max(48),
+  slug: CollegeSlugSchema,
   name: z.string().trim().min(2).max(120),
   short_name: z.string().trim().min(2).max(24),
   tagline: z.string().trim().max(180),
@@ -145,6 +168,19 @@ export const OnboardCollegeSchema = z.object({
   admin_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().email().max(160),
   admin_password: z.string().min(8).max(72),
+});
+
+export const RequestCollegeSchema = z.object({
+  college_name: z.string().trim().min(2).max(120),
+  slug: CollegeSlugSchema,
+  short_name: z.string().trim().min(2).max(24),
+  tagline: z.string().trim().max(180).default('Unified Campus Operating System'),
+  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light']),
+  font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']),
+  requester_name: z.string().trim().min(2).max(120),
+  requester_email: z.string().trim().email().max(160),
+  notes: z.string().trim().max(500).optional(),
+  website: z.string().optional(),
 });
 
 export function scoreToGrade(score: number): { letter: string; points: number } {

@@ -1,6 +1,7 @@
 import { z } from 'https://esm.sh/zod@3.24.2';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { requireAuth, ResponseError } from '../_shared/auth.ts';
+import { isReservedSlug } from '../_shared/reservedSlugs.ts';
 
 const CreateStudentSchema = z.object({
   action: z.literal('create_student'),
@@ -24,7 +25,16 @@ const CreateFacultySchema = z.object({
 
 const OnboardCollegeSchema = z.object({
   action: z.literal('onboard_college'),
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(2).max(48),
+  request_id: z.string().uuid().optional(),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens')
+    .min(2)
+    .max(48)
+    .refine((s) => !isReservedSlug(s), (s) => ({
+      message: `Slug "${s}" is reserved by the platform. Please choose a different college slug.`,
+    })),
   name: z.string().trim().min(2).max(120),
   short_name: z.string().trim().min(2).max(24),
   tagline: z.string().trim().max(180).default('Unified Campus Operating System'),
@@ -310,6 +320,16 @@ Deno.serve(async (req) => {
         department: 'Administration',
       });
 
+      if (input.request_id) {
+        const { error: reqErr } = await auth.adminClient
+          .from('college_requests')
+          .update({ status: 'approved' })
+          .eq('id', input.request_id);
+        if (reqErr) {
+          return jsonResponse({ error: `College created, but failed to mark request approved: ${reqErr.message}` }, 500);
+        }
+      }
+
       await auth.adminClient.from('audit_logs').insert({
         college_id: college.id,
         actor_user_id: auth.user.id,
@@ -362,7 +382,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: err.message }, err.status);
     }
     if (err instanceof z.ZodError) {
-      return jsonResponse({ error: 'Validation failed', details: err.flatten() }, 400);
+      return jsonResponse({ error: err.issues[0]?.message ?? 'Validation failed', details: err.flatten() }, 400);
     }
     return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error' }, 500);
   }

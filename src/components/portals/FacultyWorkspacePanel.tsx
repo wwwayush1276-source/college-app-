@@ -325,6 +325,7 @@ export const FacultyWorkspacePanel: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2">
           <input
             type="date"
+            aria-label="Attendance session date"
             value={sessionDate}
             onChange={(e) => setSessionDate(e.target.value)}
             className="px-3 py-1.5 rounded-xl border cos-border cos-surface-muted text-xs"
@@ -359,6 +360,7 @@ export const FacultyWorkspacePanel: React.FC<{
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
             <select
+              aria-label="Notice type"
               value={noticeForm.kind}
               onChange={(e) => setNoticeForm({ ...noticeForm, kind: e.target.value as NoticeKind })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
@@ -369,6 +371,7 @@ export const FacultyWorkspacePanel: React.FC<{
             </select>
             <input
               required
+              aria-label="Target branch or category"
               placeholder="Target Branch / Category"
               value={noticeForm.category}
               onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
@@ -378,6 +381,7 @@ export const FacultyWorkspacePanel: React.FC<{
 
           <input
             required
+            aria-label="Notice headline"
             placeholder="Notice Headline"
             value={noticeForm.title}
             onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
@@ -387,6 +391,7 @@ export const FacultyWorkspacePanel: React.FC<{
           <textarea
             required
             rows={4}
+            aria-label="Notice body"
             placeholder="Write instructions, assignment deadlines, or lab schedules…"
             value={noticeForm.body}
             onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}

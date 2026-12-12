@@ -422,6 +422,7 @@ export const CampusMapPage: React.FC = () => {
           <div className="relative flex-1 min-w-56">
             <Search className="h-4 w-4 cos-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              aria-label="Search campus locations"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search campus buildings, hostels, dining, or emergency points…"
@@ -479,6 +480,7 @@ export const CampusMapPage: React.FC = () => {
 
               <form onSubmit={handleNominatimSearch} className="flex gap-2">
                 <input
+                  aria-label="Search college name on OpenStreetMap"
                   value={placeQuery}
                   onChange={(e) => setPlaceQuery(e.target.value)}
                   placeholder="Search college name (OpenStreetMap)…"
@@ -576,12 +578,14 @@ export const CampusMapPage: React.FC = () => {
               </p>
               <input
                 required
+                aria-label="Building name"
                 placeholder="Building Name (e.g. Turing Hall)"
                 value={pinForm.name}
                 onChange={(e) => setPinForm({ ...pinForm, name: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
               />
               <select
+                aria-label="Building category"
                 value={pinForm.category}
                 onChange={(e) => setPinForm({ ...pinForm, category: e.target.value as CampusMarkerCategory })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
@@ -594,6 +598,7 @@ export const CampusMapPage: React.FC = () => {
               </select>
               <textarea
                 rows={2}
+                aria-label="Building description"
                 placeholder="Description / departments / hours"
                 value={pinForm.description}
                 onChange={(e) => setPinForm({ ...pinForm, description: e.target.value })}
@@ -617,6 +622,7 @@ export const CampusMapPage: React.FC = () => {
               </p>
               <input
                 required
+                aria-label="Campus area label"
                 placeholder="Area Label (e.g. Hostel Zone)"
                 value={zoneForm.name}
                 onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
@@ -625,6 +631,7 @@ export const CampusMapPage: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   required
+                  aria-label="Zone category"
                   placeholder="Zone Category"
                   value={zoneForm.category}
                   onChange={(e) => setZoneForm({ ...zoneForm, category: e.target.value })}
@@ -632,6 +639,7 @@ export const CampusMapPage: React.FC = () => {
                 />
                 <input
                   type="color"
+                  aria-label="Zone shade color"
                   value={zoneForm.color}
                   onChange={(e) => setZoneForm({ ...zoneForm, color: e.target.value })}
                   className="h-9 w-12 rounded cursor-pointer border-0 bg-transparent"
@@ -681,6 +689,7 @@ export const CampusMapPage: React.FC = () => {
                     type="button"
                     onClick={() => handleDeletePin(selectedMarker.id)}
                     className="p-1.5 rounded-lg border cos-border cos-danger-text cursor-pointer"
+                    aria-label={`Delete pin ${selectedMarker.name}`}
                     title="Delete building pin"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -756,6 +765,7 @@ export const CampusMapPage: React.FC = () => {
                         type="button"
                         onClick={() => handleDeleteZone(z.id)}
                         className="cos-danger-text cursor-pointer"
+                        aria-label={`Delete zone ${z.name}`}
                         title="Delete zone"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

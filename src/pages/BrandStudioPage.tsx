@@ -235,33 +235,37 @@ export const BrandStudioPage: React.FC = () => {
           <h2 className="font-display font-bold text-base">2. Institutional Identity & Crest</h2>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold">College Full Name</label>
+              <label htmlFor="brand-name" className="text-xs font-semibold">College Full Name</label>
               <input
+                id="brand-name"
                 value={draft.name}
                 onChange={(e) => updateDraft({ ...draft, name: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Short Brand Mark</label>
+              <label htmlFor="brand-short-name" className="text-xs font-semibold">Short Brand Mark</label>
               <input
+                id="brand-short-name"
                 value={draft.short_name}
                 onChange={(e) => updateDraft({ ...draft, short_name: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
               />
             </div>
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-semibold">Campus Tagline</label>
+              <label htmlFor="brand-tagline" className="text-xs font-semibold">Campus Tagline</label>
               <input
+                id="brand-tagline"
                 value={draft.tagline}
                 onChange={(e) => updateDraft({ ...draft, tagline: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">College Crest / Logo URL</label>
+              <label htmlFor="brand-logo-url" className="text-xs font-semibold">College Crest / Logo URL</label>
               <div className="flex gap-2">
                 <input
+                  id="brand-logo-url"
                   placeholder="https://... or upload"
                   value={draft.logo_url ?? ''}
                   onChange={(e) => updateDraft({ ...draft, logo_url: e.target.value || null })}
@@ -272,6 +276,7 @@ export const BrandStudioPage: React.FC = () => {
                   {uploadingAsset ? '…' : 'Upload'}
                   <input
                     type="file"
+                    aria-label="Upload college logo"
                     accept="image/*"
                     className="hidden"
                     onChange={(e) => handleAssetUpload(e.target.files?.[0], 'logo')}
@@ -280,8 +285,9 @@ export const BrandStudioPage: React.FC = () => {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Typography Pairing</label>
+              <label htmlFor="brand-font-pairing" className="text-xs font-semibold">Typography Pairing</label>
               <select
+                id="brand-font-pairing"
                 value={draft.font_pairing}
                 onChange={(e) => updateDraft({ ...draft, font_pairing: e.target.value as FontPairing })}
                 className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -308,6 +314,7 @@ export const BrandStudioPage: React.FC = () => {
                 </div>
                 <input
                   type="color"
+                  aria-label={`${label} color`}
                   value={draft.palette[key]}
                   onChange={(e) =>
                     updateDraft({

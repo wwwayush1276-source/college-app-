@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import { CourseFormSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
+import { Toast, type ToastState } from '../components/Toast';
 import type { CourseRecord, StudentRecord, UserProfile } from '../types/domain';
 
 export const CoursesPage: React.FC = () => {
@@ -18,6 +19,7 @@ export const CoursesPage: React.FC = () => {
   const [studentSearch, setStudentSearch] = useState('');
   const [foundStudents, setFoundStudents] = useState<StudentRecord[]>([]);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   const [form, setForm] = useState({
     code: '',
@@ -133,7 +135,7 @@ export const CoursesPage: React.FC = () => {
         tenantId: tenant.id,
       });
       setErrMsg(null);
-      alert('Student enrolled successfully.');
+      setToast({ message: 'Student enrolled successfully.', tone: 'success' });
     }
   };
 
@@ -172,6 +174,7 @@ export const CoursesPage: React.FC = () => {
           <div className="grid sm:grid-cols-3 gap-3">
             <input
               required
+              aria-label="Course code"
               placeholder="Code (e.g. CS-415)"
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value })}
@@ -179,6 +182,7 @@ export const CoursesPage: React.FC = () => {
             />
             <input
               required
+              aria-label="Course title"
               placeholder="Course Title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -186,6 +190,7 @@ export const CoursesPage: React.FC = () => {
             />
             <input
               required
+              aria-label="Branch"
               placeholder="Branch"
               value={form.branch}
               onChange={(e) => setForm({ ...form, branch: e.target.value })}
@@ -195,12 +200,14 @@ export const CoursesPage: React.FC = () => {
               type="number"
               min={1}
               max={8}
+              aria-label="Course credits"
               placeholder="Credits"
               value={form.credits}
               onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
             />
             <select
+              aria-label="Assign faculty"
               value={form.faculty_id}
               onChange={(e) => setForm({ ...form, faculty_id: e.target.value })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -213,12 +220,14 @@ export const CoursesPage: React.FC = () => {
               ))}
             </select>
             <input
+              aria-label="Room"
               placeholder="Room (e.g. Turing Hall 204)"
               value={form.room}
               onChange={(e) => setForm({ ...form, room: e.target.value })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
             />
             <input
+              aria-label="Course description"
               placeholder="Brief Description"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -294,12 +303,13 @@ export const CoursesPage: React.FC = () => {
               <h2 className="font-display font-bold text-base flex items-center gap-2">
                 <Users className="h-4 w-4 cos-primary-text" /> Enroll in {enrollCourse.code}
               </h2>
-              <button onClick={() => setEnrollCourse(null)} className="p-1">
+              <button onClick={() => setEnrollCourse(null)} aria-label="Close enrollment modal" className="p-1">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <input
               autoFocus
+              aria-label="Search student by name or ID code"
               placeholder="Search student by name or ID code…"
               value={studentSearch}
               onChange={(e) => setStudentSearch(e.target.value)}
@@ -324,6 +334,8 @@ export const CoursesPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 };

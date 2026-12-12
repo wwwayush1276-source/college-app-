@@ -132,6 +132,7 @@ export const NoticesEventsPage: React.FC = () => {
           {errMsg && <div className="text-xs cos-danger-text">{errMsg}</div>}
           <div className="grid sm:grid-cols-4 gap-3">
             <select
+              aria-label="Notice type"
               value={form.kind}
               onChange={(e) => setForm({ ...form, kind: e.target.value as NoticeKind })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -143,6 +144,7 @@ export const NoticesEventsPage: React.FC = () => {
             </select>
             <input
               required
+              aria-label="Notice title"
               placeholder="Title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -150,6 +152,7 @@ export const NoticesEventsPage: React.FC = () => {
             />
             <input
               required
+              aria-label="Notice category"
               placeholder="Category (e.g. Exams, Cultural)"
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -158,6 +161,7 @@ export const NoticesEventsPage: React.FC = () => {
             <textarea
               required
               rows={3}
+              aria-label="Notice body"
               placeholder="Detailed notice, event agenda, or campus instructions…"
               value={form.body}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
@@ -165,11 +169,13 @@ export const NoticesEventsPage: React.FC = () => {
             />
             <input
               type="datetime-local"
+              aria-label="Event date and time"
               value={form.event_date}
               onChange={(e) => setForm({ ...form, event_date: e.target.value })}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
             />
             <input
+              aria-label="Event location or venue"
               placeholder="Location / Venue (optional)"
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
@@ -232,7 +238,11 @@ export const NoticesEventsPage: React.FC = () => {
                   </div>
 
                   {(role === 'college_admin' || item.created_by === user?.id) && (
-                    <button onClick={() => handleDelete(item.id)} className="cos-danger-text hover:opacity-80 cursor-pointer">
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      aria-label={`Delete ${item.title}`}
+                      className="cos-danger-text hover:opacity-80 cursor-pointer"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}

@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { OnboardCollegeSchema } from '../lib/schemas';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   normalizeCollegeBranding,
   type AuditLogEntry,
@@ -59,6 +60,8 @@ export const SuperAdminDashboard: React.FC = () => {
   const [formErr, setFormErr] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteCollege, setConfirmDeleteCollege] = useState<TenantBranding | null>(null);
+  const [deletingCollege, setDeletingCollege] = useState(false);
 
   const [form, setForm] = useState({
     slug: '',
@@ -106,34 +109,61 @@ export const SuperAdminDashboard: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handleToggleStatus = async (t: TenantBranding) => {
-    const nextStatus = t.status === 'active' ? 'suspended' : 'active';
-    const { error } = await supabase.functions.invoke('manage-users', {
-      body: { action: 'toggle_tenant_status', target_tenant_id: t.id, status: nextStatus },
-    });
-    if (!error) await loadData();
+  const extractEdgeFnError = async (
+    data: { error?: string } | null,
+    error: unknown,
+    fallback: string
+  ): Promise<string> => {
+    if (data?.error) return data.error;
+    const errObj = error as { message?: string; context?: { json?: () => Promise<{ error?: string }> } } | null;
+    if (errObj?.context && typeof errObj.context.json === 'function') {
+      try {
+        const body = await errObj.context.json();
+        if (body?.error) return body.error;
+      } catch {
+        // ignore parse failure
+      }
+    }
+    return errObj?.message ?? fallback;
   };
 
-  const handleDeleteCollege = async (t: TenantBranding) => {
-    const confirmed = window.confirm(
-      `Permanently delete "${t.name}" (/${t.slug}) and all of its students, courses, and data? This cannot be undone.`
-    );
-    if (!confirmed) return;
+  const handleToggleStatus = async (t: TenantBranding) => {
+    setFormErr(null);
+    const nextStatus = t.status === 'active' ? 'suspended' : 'active';
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'toggle_tenant_status', target_tenant_id: t.id, status: nextStatus },
+    });
+    if (error || data?.error) {
+      setFormErr(await extractEdgeFnError(data, error, 'Failed to update college status'));
+      return;
+    }
+    await loadData();
+  };
 
-    const { error } = await supabase.from('colleges').delete().eq('id', t.id);
+  const handleDeleteCollege = (t: TenantBranding) => {
+    setConfirmDeleteCollege(t);
+  };
+
+  const executeDeleteCollege = async () => {
+    if (!confirmDeleteCollege) return;
+    setDeletingCollege(true);
+    const { error } = await supabase.from('colleges').delete().eq('id', confirmDeleteCollege.id);
+    setDeletingCollege(false);
     if (error) {
       setFormErr(error.message);
+      setConfirmDeleteCollege(null);
       return;
     }
 
     await logAuditEvent({
       action: 'TENANT_DELETED',
       targetType: 'college',
-      targetId: t.id,
+      targetId: confirmDeleteCollege.id,
       severity: 'critical',
-      metadata: { slug: t.slug, name: t.name },
+      metadata: { slug: confirmDeleteCollege.slug, name: confirmDeleteCollege.name },
       tenantId: null,
     });
+    setConfirmDeleteCollege(null);
     await loadData();
   };
 
@@ -146,6 +176,7 @@ export const SuperAdminDashboard: React.FC = () => {
     const { data, error } = await supabase.functions.invoke('manage-users', {
       body: {
         action: 'onboard_college',
+        request_id: req.id,
         slug: req.slug,
         name: req.college_name,
         short_name: req.short_name,
@@ -159,20 +190,10 @@ export const SuperAdminDashboard: React.FC = () => {
     });
 
     if (error || data?.error) {
-      let msg = data?.error ?? error?.message ?? 'Approval onboarding failed';
-      if (!data?.error && error && typeof (error as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json === 'function') {
-        try {
-          const body = await (error as { context: { json: () => Promise<{ error?: string }> } }).context.json();
-          if (body?.error) msg = body.error;
-        } catch {
-          // ignore parse failure
-        }
-      }
-      setFormErr(msg);
+      setFormErr(await extractEdgeFnError(data, error, 'Approval onboarding failed'));
       return;
     }
 
-    await supabase.from('college_requests').update({ status: 'approved' }).eq('id', req.id);
     setSuccessMsg(
       `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email} (shown once): ${tempPassword}`
     );
@@ -180,7 +201,12 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const handleRejectRequest = async (req: CollegeRequestRow) => {
-    await supabase.from('college_requests').update({ status: 'rejected' }).eq('id', req.id);
+    setFormErr(null);
+    const { error } = await supabase.from('college_requests').update({ status: 'rejected' }).eq('id', req.id);
+    if (error) {
+      setFormErr(error.message);
+      return;
+    }
     await loadData();
   };
 
@@ -390,6 +416,7 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="grid sm:grid-cols-3 gap-4">
                 <input
                   required
+                  aria-label="College name"
                   placeholder="College Name (e.g. Pacific Tech)"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -397,6 +424,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="College URL slug"
                   placeholder="Slug (e.g. pacific-tech)"
                   value={form.slug}
                   onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })}
@@ -404,12 +432,14 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="College short name"
                   placeholder="Short Name (e.g. PACIFIC)"
                   value={form.short_name}
                   onChange={(e) => setForm({ ...form, short_name: e.target.value })}
                   className="px-3 py-2 rounded-xl cos-surface border cos-border text-sm"
                 />
                 <select
+                  aria-label="Layout preset"
                   value={form.layout_preset}
                   onChange={(e) => setForm({ ...form, layout_preset: e.target.value as LayoutPreset })}
                   className="px-3 py-2 rounded-xl cos-surface border cos-border text-sm"
@@ -419,6 +449,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <option value="minimalist_light">Minimalist Light</option>
                 </select>
                 <select
+                  aria-label="Font pairing"
                   value={form.font_pairing}
                   onChange={(e) => setForm({ ...form, font_pairing: e.target.value as FontPairing })}
                   className="px-3 py-2 rounded-xl cos-surface border cos-border text-sm"
@@ -428,6 +459,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <option value="dm_sans_inter">DM Sans + Inter</option>
                 </select>
                 <input
+                  aria-label="College tagline"
                   placeholder="Tagline"
                   value={form.tagline}
                   onChange={(e) => setForm({ ...form, tagline: e.target.value })}
@@ -435,6 +467,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="Initial college admin name"
                   placeholder="Initial College Admin Name"
                   value={form.admin_name}
                   onChange={(e) => setForm({ ...form, admin_name: e.target.value })}
@@ -443,6 +476,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <input
                   required
                   type="email"
+                  aria-label="Initial college admin email"
                   placeholder="Admin Email"
                   value={form.admin_email}
                   onChange={(e) => setForm({ ...form, admin_email: e.target.value })}
@@ -451,6 +485,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <input
                   required
                   type="password"
+                  aria-label="Initial college admin password"
                   placeholder="Admin Password (min 8 chars)"
                   value={form.admin_password}
                   onChange={(e) => setForm({ ...form, admin_password: e.target.value })}
@@ -591,6 +626,20 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
         </section>
       </main>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteCollege)}
+        title="Delete College"
+        message={
+          confirmDeleteCollege
+            ? `Permanently delete "${confirmDeleteCollege.name}" (/${confirmDeleteCollege.slug}) and all of its students, courses, and data? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete College"
+        busy={deletingCollege}
+        onCancel={() => setConfirmDeleteCollege(null)}
+        onConfirm={executeDeleteCollege}
+      />
     </div>
   );
 };

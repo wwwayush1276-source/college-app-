@@ -94,6 +94,7 @@ export const TimetablePage: React.FC = () => {
       {showAdd && role === 'college_admin' && (
         <form onSubmit={handleAdd} className="cos-card p-5 grid sm:grid-cols-6 gap-3 items-end">
           <select
+            aria-label="Select course"
             value={form.course_id}
             onChange={(e) => setForm({ ...form, course_id: e.target.value })}
             className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -105,6 +106,7 @@ export const TimetablePage: React.FC = () => {
             ))}
           </select>
           <select
+            aria-label="Day of week"
             value={form.day_of_week}
             onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -117,18 +119,21 @@ export const TimetablePage: React.FC = () => {
           </select>
           <input
             type="time"
+            aria-label="Start time"
             value={form.start_time}
             onChange={(e) => setForm({ ...form, start_time: e.target.value })}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
           />
           <input
             type="time"
+            aria-label="End time"
             value={form.end_time}
             onChange={(e) => setForm({ ...form, end_time: e.target.value })}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
           />
           <input
             required
+            aria-label="Room"
             placeholder="Room"
             value={form.room}
             onChange={(e) => setForm({ ...form, room: e.target.value })}
@@ -165,7 +170,11 @@ export const TimetablePage: React.FC = () => {
                             {slot.slot_type}
                           </span>
                           {role === 'college_admin' && (
-                            <button onClick={() => handleDelete(slot.id)} className="cos-danger-text hover:opacity-80 cursor-pointer">
+                            <button
+                              onClick={() => handleDelete(slot.id)}
+                              aria-label={`Delete ${slot.courses?.code ?? 'timetable'} slot`}
+                              className="cos-danger-text hover:opacity-80 cursor-pointer"
+                            >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           )}

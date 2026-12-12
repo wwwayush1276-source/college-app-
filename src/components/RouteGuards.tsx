@@ -26,17 +26,24 @@ export const TenantLoaderLayout: React.FC = () => {
   }
 
   if (error || !tenant) {
+    const isNotFound = !error || error === 'Institution not found';
     return (
       <div className="min-h-screen cos-bg cos-text flex items-center justify-center p-6">
         <div className="cos-card p-8 max-w-md w-full text-center space-y-4">
           <AlertTriangle className="h-10 w-10 cos-warning-text mx-auto" />
-          <h1 className="font-display text-xl font-bold">Institution Portal Unavailable</h1>
-          <p className="text-sm cos-text-muted">{error ?? 'No institution found for this URL.'}</p>
+          <h1 className="font-display text-xl font-bold">
+            {isNotFound ? 'Page not found' : 'Institution Portal Unavailable'}
+          </h1>
+          <p className="text-sm cos-text-muted">
+            {isNotFound
+              ? `No page or college portal exists at "/${collegeSlug ?? ''}".`
+              : error}
+          </p>
           <Link
             to="/"
             className="inline-flex items-center justify-center px-4 py-2 rounded-lg cos-primary-bg text-sm font-medium"
           >
-            Back to CampusOS Directory
+            Go to Home
           </Link>
         </div>
       </div>

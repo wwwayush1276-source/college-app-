@@ -163,6 +163,7 @@ export const GradesPage: React.FC = () => {
           {errMsg && <div className="text-xs cos-danger-text">{errMsg}</div>}
           <div className="grid sm:grid-cols-5 gap-3">
             <select
+              aria-label="Select course"
               value={selectedCourseId}
               onChange={(e) => setSelectedCourseId(e.target.value)}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -174,6 +175,7 @@ export const GradesPage: React.FC = () => {
               ))}
             </select>
             <select
+              aria-label="Select student"
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -186,6 +188,7 @@ export const GradesPage: React.FC = () => {
             </select>
             <input
               required
+              aria-label="Assessment title"
               placeholder="Assessment Title"
               value={assessmentTitle}
               onChange={(e) => setAssessmentTitle(e.target.value)}
@@ -196,6 +199,7 @@ export const GradesPage: React.FC = () => {
               min={0}
               max={100}
               step="0.5"
+              aria-label="Numeric score"
               value={score}
               onChange={(e) => setScore(Number(e.target.value))}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"

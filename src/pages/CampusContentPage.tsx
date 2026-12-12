@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Download, FileText, FolderOpen, Image, Plus,
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import { supabase } from '../lib/supabase';
+import { Toast, type ToastState } from '../components/Toast';
 import type { CampusContentItem, ContentCategory } from '../types/domain';
 
 const PAGE_SIZE = 25;
@@ -18,6 +19,7 @@ export const CampusContentPage: React.FC = () => {
   const [showUpload, setShowUpload] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -104,7 +106,7 @@ export const CampusContentPage: React.FC = () => {
       .from('campus-content')
       .createSignedUrl(item.file_path, 120);
     if (error || !data?.signedUrl) {
-      alert(error?.message ?? 'Unable to generate signed download link');
+      setToast({ message: error?.message ?? 'Unable to generate signed download link', tone: 'error' });
       return;
     }
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
@@ -147,12 +149,14 @@ export const CampusContentPage: React.FC = () => {
           <div className="grid sm:grid-cols-3 gap-3">
             <input
               required
+              aria-label="Resource title"
               placeholder="Resource Title (e.g. Student Handbook 2026)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
             />
             <select
+              aria-label="Resource category"
               value={category}
               onChange={(e) => setCategory(e.target.value as ContentCategory)}
               className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -164,6 +168,7 @@ export const CampusContentPage: React.FC = () => {
               <option value="policy">Academic Policy</option>
             </select>
             <input
+              aria-label="Resource description"
               placeholder="Short description (optional)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -175,6 +180,7 @@ export const CampusContentPage: React.FC = () => {
               <input
                 type="file"
                 required
+                aria-label="Choose file to upload"
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx"
                 className="hidden"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -245,6 +251,7 @@ export const CampusContentPage: React.FC = () => {
                     <button
                       onClick={() => handleDelete(item)}
                       className="p-1.5 rounded-lg border cos-border cos-danger-text cursor-pointer"
+                      aria-label={`Delete ${item.title}`}
                       title="Delete resource"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -283,6 +290,8 @@ export const CampusContentPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 };

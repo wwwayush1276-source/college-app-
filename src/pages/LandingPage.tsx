@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { RequestCollegeSchema } from '../lib/schemas';
 import { applyTenantTheme } from '../theme/applyTheme';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
 import { BrandMark } from '../components/BrandMark';
@@ -248,7 +249,7 @@ export const LandingPage: React.FC = () => {
           <div className="cos-card max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Request College Onboarding</h2>
-              <button onClick={() => setShowRequestModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+              <button onClick={() => setShowRequestModal(false)} aria-label="Close request modal" className="p-1 rounded-lg hover:cos-surface-muted">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -264,6 +265,11 @@ export const LandingPage: React.FC = () => {
               onSubmit={async (e) => {
                 e.preventDefault();
                 setReqMsg(null);
+                const parsed = RequestCollegeSchema.safeParse(reqForm);
+                if (!parsed.success) {
+                  setReqMsg({ type: 'err', text: parsed.error.issues[0]?.message ?? 'Invalid form fields' });
+                  return;
+                }
                 setReqSubmitting(true);
                 const { data, error } = await supabase.functions.invoke('request-college', {
                   body: reqForm,
@@ -295,6 +301,7 @@ export const LandingPage: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-3">
                 <input
                   required
+                  aria-label="College full name"
                   placeholder="College Full Name"
                   value={reqForm.college_name}
                   onChange={(e) => setReqForm({ ...reqForm, college_name: e.target.value })}
@@ -302,6 +309,7 @@ export const LandingPage: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="College URL slug"
                   placeholder="Slug (e.g. mmmut-gorakhpur)"
                   value={reqForm.slug}
                   onChange={(e) => setReqForm({ ...reqForm, slug: e.target.value.toLowerCase() })}
@@ -309,12 +317,14 @@ export const LandingPage: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="College short name"
                   placeholder="Short Name (e.g. MMMUT)"
                   value={reqForm.short_name}
                   onChange={(e) => setReqForm({ ...reqForm, short_name: e.target.value })}
                   className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
                 />
                 <select
+                  aria-label="Theme layout preset"
                   value={reqForm.layout_preset}
                   onChange={(e) =>
                     setReqForm({ ...reqForm, layout_preset: e.target.value as 'modern_dark' | 'classic_academic' | 'minimalist_light' })
@@ -327,6 +337,7 @@ export const LandingPage: React.FC = () => {
                 </select>
                 <input
                   required
+                  aria-label="Your name"
                   placeholder="Your Name"
                   value={reqForm.requester_name}
                   onChange={(e) => setReqForm({ ...reqForm, requester_name: e.target.value })}
@@ -335,6 +346,7 @@ export const LandingPage: React.FC = () => {
                 <input
                   required
                   type="email"
+                  aria-label="Your admin email"
                   placeholder="Your Admin Email"
                   value={reqForm.requester_email}
                   onChange={(e) => setReqForm({ ...reqForm, requester_email: e.target.value })}
@@ -352,6 +364,7 @@ export const LandingPage: React.FC = () => {
                 />
                 <textarea
                   rows={2}
+                  aria-label="Optional notes for Super Admin"
                   placeholder="Optional notes for Super Admin"
                   value={reqForm.notes}
                   onChange={(e) => setReqForm({ ...reqForm, notes: e.target.value })}

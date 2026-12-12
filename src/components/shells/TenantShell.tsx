@@ -379,7 +379,7 @@ export const TenantShell: React.FC = () => {
             <span className="font-display font-bold text-sm">{tenant.short_name}</span>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={handleLogout} className="p-2 rounded-lg border cos-border text-xs">
+            <button onClick={handleLogout} aria-label="Sign out" className="p-2 rounded-lg border cos-border text-xs">
               <LogOut className="h-4 w-4" />
             </button>
             <button

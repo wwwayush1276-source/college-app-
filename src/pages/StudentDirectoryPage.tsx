@@ -18,6 +18,7 @@ import { useCollegeTheme } from '../context/CollegeThemeContext';
 import { parseCsvText, SAMPLE_STUDENT_CSV } from '../lib/csv';
 import { CreateStudentSchema, EditStudentSchema, StudentCsvRowSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { FeeStatus, StudentRecord, StudentStatus } from '../types/domain';
 
 interface SearchResponse {
@@ -41,6 +42,8 @@ export const StudentDirectoryPage: React.FC = () => {
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<StudentRecord | null>(null);
+  const [deletingStudent, setDeletingStudent] = useState(false);
   const [branch, setBranch] = useState('');
   const [semester, setSemester] = useState('');
   const [feeStatus, setFeeStatus] = useState<'' | FeeStatus>('');
@@ -323,22 +326,26 @@ export const StudentDirectoryPage: React.FC = () => {
     fetchStudents();
   };
 
-  const handleDeleteStudent = async (stu: StudentRecord) => {
+  const handleDeleteStudent = (stu: StudentRecord) => {
     if (!tenant) return;
-    const confirmed = window.confirm(
-      `Delete student ${stu.full_name} (${stu.roll_number}) and revoke their login access? This action cannot be undone.`
-    );
-    if (!confirmed) return;
+    setConfirmDeleteStudent(stu);
+  };
 
+  const executeDeleteStudent = async () => {
+    if (!tenant || !confirmDeleteStudent) return;
+    setDeletingStudent(true);
     const { data, error } = await supabase.functions.invoke('manage-users', {
-      body: { action: 'delete_student', student_id: stu.id },
+      body: { action: 'delete_student', student_id: confirmDeleteStudent.id },
     });
+    setDeletingStudent(false);
 
     if (error || data?.error) {
       setFetchError(data?.error ?? error?.message ?? 'Failed to delete student');
+      setConfirmDeleteStudent(null);
       return;
     }
 
+    setConfirmDeleteStudent(null);
     fetchStudents();
   };
 
@@ -462,6 +469,7 @@ export const StudentDirectoryPage: React.FC = () => {
             <Search className="h-4 w-4 cos-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Search students by name, roll number, or email"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search 10,000+ students by name, roll number, or email…"
@@ -470,6 +478,7 @@ export const StudentDirectoryPage: React.FC = () => {
           </div>
 
           <select
+            aria-label="Filter by branch"
             value={branch}
             onChange={(e) => {
               setPage(1);
@@ -487,6 +496,7 @@ export const StudentDirectoryPage: React.FC = () => {
           </select>
 
           <select
+            aria-label="Filter by semester"
             value={semester}
             onChange={(e) => {
               setPage(1);
@@ -505,6 +515,7 @@ export const StudentDirectoryPage: React.FC = () => {
 
           <div className="flex gap-2">
             <select
+              aria-label="Filter by fee status"
               value={feeStatus}
               onChange={(e) => {
                 setPage(1);
@@ -521,6 +532,7 @@ export const StudentDirectoryPage: React.FC = () => {
             </select>
 
             <select
+              aria-label="Sort students"
               value={sortBy}
               onChange={(e) => {
                 setPage(1);
@@ -674,6 +686,7 @@ export const StudentDirectoryPage: React.FC = () => {
               type="number"
               min={1}
               max={totalPages}
+              aria-label="Page number"
               value={page}
               onChange={(e) => {
                 const val = Number(e.target.value);
@@ -703,7 +716,7 @@ export const StudentDirectoryPage: React.FC = () => {
           <div className="cos-card max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Enroll New Student</h2>
-              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+              <button onClick={() => setShowAddModal(false)} aria-label="Close add student modal" className="p-1 rounded-lg hover:cos-surface-muted">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -716,6 +729,7 @@ export const StudentDirectoryPage: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-3">
                 <input
                   required
+                  aria-label="Student full name"
                   placeholder="Full Name"
                   value={newStu.full_name}
                   onChange={(e) => setNewStu({ ...newStu, full_name: e.target.value })}
@@ -723,6 +737,7 @@ export const StudentDirectoryPage: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="Roll number"
                   placeholder="Roll Number (e.g. AIT-2026-88001)"
                   value={newStu.roll_number}
                   onChange={(e) => setNewStu({ ...newStu, roll_number: e.target.value })}
@@ -731,6 +746,7 @@ export const StudentDirectoryPage: React.FC = () => {
                 <input
                   required
                   type="email"
+                  aria-label="Institutional email"
                   placeholder="Institutional Email"
                   value={newStu.email}
                   onChange={(e) => setNewStu({ ...newStu, email: e.target.value })}
@@ -738,6 +754,7 @@ export const StudentDirectoryPage: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label="Branch"
                   placeholder="Branch"
                   value={newStu.branch}
                   onChange={(e) => setNewStu({ ...newStu, branch: e.target.value })}
@@ -746,6 +763,7 @@ export const StudentDirectoryPage: React.FC = () => {
                 <input
                   required
                   type="number"
+                  aria-label="Enrollment year"
                   placeholder="Year"
                   value={newStu.enrollment_year}
                   onChange={(e) => setNewStu({ ...newStu, enrollment_year: Number(e.target.value) })}
@@ -756,6 +774,7 @@ export const StudentDirectoryPage: React.FC = () => {
                   type="number"
                   min={1}
                   max={12}
+                  aria-label="Semester"
                   placeholder="Semester"
                   value={newStu.semester}
                   onChange={(e) => setNewStu({ ...newStu, semester: Number(e.target.value) })}
@@ -773,6 +792,7 @@ export const StudentDirectoryPage: React.FC = () => {
               {newStu.create_login && (
                 <input
                   type="password"
+                  aria-label="Initial password"
                   placeholder="Initial Password (leave blank to auto-generate)"
                   value={newStu.password}
                   onChange={(e) => setNewStu({ ...newStu, password: e.target.value })}
@@ -808,7 +828,7 @@ export const StudentDirectoryPage: React.FC = () => {
               <h2 className="font-display text-lg font-bold">
                 Edit Student ({editingStudent.roll_number})
               </h2>
-              <button onClick={() => setEditingStudent(null)} className="p-1 rounded-lg hover:cos-surface-muted">
+              <button onClick={() => setEditingStudent(null)} aria-label="Close edit student modal" className="p-1 rounded-lg hover:cos-surface-muted">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -915,7 +935,7 @@ export const StudentDirectoryPage: React.FC = () => {
               <h2 className="font-display text-lg font-bold flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 cos-secondary-text" /> Bulk Student CSV Import
               </h2>
-              <button onClick={() => setShowCsvModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+              <button onClick={() => setShowCsvModal(false)} aria-label="Close CSV import modal" className="p-1 rounded-lg hover:cos-surface-muted">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -997,6 +1017,20 @@ export const StudentDirectoryPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteStudent)}
+        title="Delete Student"
+        message={
+          confirmDeleteStudent
+            ? `Delete student ${confirmDeleteStudent.full_name} (${confirmDeleteStudent.roll_number}) and revoke their login access? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Student"
+        busy={deletingStudent}
+        onCancel={() => setConfirmDeleteStudent(null)}
+        onConfirm={executeDeleteStudent}
+      />
     </div>
   );
 };

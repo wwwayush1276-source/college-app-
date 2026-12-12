@@ -73,6 +73,7 @@ export const AuditLogsPage: React.FC = () => {
           <button
             onClick={load}
             className="p-2 rounded-xl border cos-border cos-surface-muted cursor-pointer"
+            aria-label="Refresh audit logs"
             title="Refresh"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />

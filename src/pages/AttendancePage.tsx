@@ -235,6 +235,7 @@ export const AttendancePage: React.FC = () => {
 
         <div className="flex flex-wrap gap-3">
           <select
+            aria-label="Select course"
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
@@ -247,6 +248,7 @@ export const AttendancePage: React.FC = () => {
           </select>
           <input
             type="date"
+            aria-label="Attendance session date"
             value={sessionDate}
             onChange={(e) => setSessionDate(e.target.value)}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
