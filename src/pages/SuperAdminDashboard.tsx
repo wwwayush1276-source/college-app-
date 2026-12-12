@@ -138,6 +138,7 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const handleApproveRequest = async (req: CollegeRequestRow) => {
+    setFormErr(null);
     const chosenPassword = req.admin_password || `Campus${Math.random().toString(36).slice(2, 8)}!1`;
     const { data, error } = await supabase.functions.invoke('manage-users', {
       body: {
@@ -155,7 +156,16 @@ export const SuperAdminDashboard: React.FC = () => {
     });
 
     if (error || data?.error) {
-      setFormErr(data?.error ?? error?.message ?? 'Approval onboarding failed');
+      let msg = data?.error ?? error?.message ?? 'Approval onboarding failed';
+      if (!data?.error && error && typeof (error as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json === 'function') {
+        try {
+          const body = await (error as { context: { json: () => Promise<{ error?: string }> } }).context.json();
+          if (body?.error) msg = body.error;
+        } catch {
+          // ignore parse failure
+        }
+      }
+      setFormErr(msg);
       return;
     }
 
@@ -252,6 +262,18 @@ export const SuperAdminDashboard: React.FC = () => {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+        {formErr && (
+          <div className="p-3 rounded-xl text-sm cos-alert-danger flex items-center justify-between gap-3">
+            <span>{formErr}</span>
+            <button
+              type="button"
+              onClick={() => setFormErr(null)}
+              className="text-xs underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {/* Aggregate Stats + Privacy Boundary Proof */}
         <div className="grid sm:grid-cols-4 gap-4">
           <div className="p-5 cos-card">
