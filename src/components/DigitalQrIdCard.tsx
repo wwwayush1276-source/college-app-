@@ -64,10 +64,9 @@ export const DigitalQrIdCard: React.FC<{
     >
       {/* Card Header */}
       <div
-        className="rounded-xl p-4 flex items-center justify-between gap-3 mb-4"
+        className="rounded-xl p-4 flex items-center justify-between gap-3 mb-4 cos-on-primary"
         style={{
           background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
-          color: '#ffffff',
         }}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -76,10 +75,10 @@ export const DigitalQrIdCard: React.FC<{
             <div className="text-[10px] uppercase tracking-widest opacity-85 font-semibold">
               Digital Student ID
             </div>
-            <div className="font-display font-bold text-sm truncate text-white">{tenant.short_name}</div>
+            <div className="font-display font-bold text-sm truncate">{tenant.short_name}</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/25 text-white shrink-0">
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cos-header-pill shrink-0">
           <ShieldCheck className="h-3 w-3" /> Verified
         </span>
       </div>
@@ -88,7 +87,7 @@ export const DigitalQrIdCard: React.FC<{
       <div className="flex flex-col sm:flex-row items-center gap-4">
         <div
           className="p-2.5 rounded-xl border cos-border shrink-0"
-          style={{ backgroundColor: '#ffffff' }}
+          style={{ backgroundColor: 'var(--cos-qr-bg)' }}
           aria-label={`QR Code for ${student.roll_number}`}
         >
           <svg
@@ -105,7 +104,7 @@ export const DigitalQrIdCard: React.FC<{
                     y={r}
                     width={1}
                     height={1}
-                    fill={tenant.palette.primary}
+                    fill="var(--cos-qr-fg)"
                   />
                 ) : null
               )

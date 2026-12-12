@@ -17,6 +17,8 @@
   --cos-warning: #d97706;
   --cos-danger: #ef4444;
   --cos-on-primary: #ffffff;
+  --cos-qr-bg: #ffffff;
+  --cos-qr-fg: #0f172a;
   --cos-backdrop: rgba(0, 0, 0, 0.6);
 
   --cos-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -56,6 +58,15 @@ h1, h2, h3, .font-display {
 .cos-primary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
 .cos-primary-text { color: var(--cos-primary); }
 .cos-secondary-bg { background-color: var(--cos-secondary); color: var(--cos-on-primary); }
+.cos-on-primary { color: var(--cos-on-primary); }
+.cos-header-pill {
+  background-color: color-mix(in srgb, var(--cos-on-primary) 16%, transparent);
+  color: var(--cos-on-primary);
+}
+.cos-header-nav-bar {
+  background-color: color-mix(in srgb, #000000 18%, transparent);
+  border-color: color-mix(in srgb, var(--cos-on-primary) 14%, transparent);
+}
 .cos-secondary-text { color: var(--cos-secondary); }
 .cos-accent-text { color: var(--cos-accent); }
 

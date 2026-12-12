@@ -63,8 +63,10 @@ export const CollegeLoginPage: React.FC = () => {
     navigate(`${makeBase(tenant.slug)}/${roleTargetPath(role)}`);
   };
 
-  const otherCollegeDemoEmail =
-    tenant.slug === 'aether-tech' ? 'student@aurelius.edu' : 'student@aether.edu';
+  const otherCollege = colleges.find((c) => c.slug !== tenant.slug);
+  const otherCollegeDemoEmail = otherCollege
+    ? `user@${otherCollege.slug}.edu`
+    : 'user@other-college.edu';
 
   const collegeSwitcher = colleges.length > 0 && (
     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl cos-card text-xs">
@@ -152,27 +154,26 @@ export const CollegeLoginPage: React.FC = () => {
     return (
       <div className="min-h-screen cos-bg cos-text flex flex-col" data-login-preset="classic_academic">
         <header
-          className="border-b-4"
+          className="border-b-4 cos-on-primary"
           style={{
             backgroundColor: tenant.palette.primary,
             borderColor: tenant.palette.secondary,
-            color: '#ffffff',
           }}
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3.5">
               <BrandMark tenant={tenant} size="md" />
               <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-white">{tenant.name}</h1>
-                <p className="text-xs text-white/85">{tenant.tagline}</p>
+                <h1 className="font-display text-xl sm:text-2xl font-bold">{tenant.name}</h1>
+                <p className="text-xs opacity-85">{tenant.tagline}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Link to="/" className="text-xs px-3 py-1.5 rounded bg-white/15 text-white hover:bg-white/25">
+              <Link to="/" className="text-xs px-3 py-1.5 rounded cos-header-pill hover:opacity-90">
                 All Colleges
               </Link>
-              <span className="text-xs px-3 py-1.5 rounded bg-black/25 text-white font-semibold">
+              <span className="text-xs px-3 py-1.5 rounded cos-header-pill font-semibold">
                 Preset: {presetCfg.label}
               </span>
             </div>
@@ -185,7 +186,7 @@ export const CollegeLoginPage: React.FC = () => {
             type="button"
             onClick={() => {
               setEmail(otherCollegeDemoEmail);
-              setPassword('CampusOS2026!');
+              setPassword('');
             }}
             className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border cos-border cos-surface hover:cos-surface-muted transition cursor-pointer"
           >

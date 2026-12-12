@@ -21,7 +21,7 @@ export const BrandMark: React.FC<{
 
   return (
     <div
-      className={`${dims} rounded-xl flex items-center justify-center shrink-0 font-bold text-white shadow-sm`}
+      className={`${dims} rounded-xl flex items-center justify-center shrink-0 font-bold cos-on-primary shadow-sm`}
       style={{
         background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
       }}

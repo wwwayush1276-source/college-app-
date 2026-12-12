@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Plus, UserPlus, Users, X } from 'lucide-react';
+import { BookOpen, Plus, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import { CourseFormSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
+import { ModalDialog } from '../components/ModalDialog';
 import { Toast, type ToastState } from '../components/Toast';
 import type { CourseRecord, StudentRecord, UserProfile } from '../types/domain';
 
@@ -297,17 +298,19 @@ export const CoursesPage: React.FC = () => {
       )}
 
       {/* Enroll Modal */}
-      {enrollCourse && (
-        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="cos-card max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-base flex items-center gap-2">
-                <Users className="h-4 w-4 cos-primary-text" /> Enroll in {enrollCourse.code}
-              </h2>
-              <button onClick={() => setEnrollCourse(null)} aria-label="Close enrollment modal" className="p-1">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalDialog
+        open={Boolean(enrollCourse)}
+        title={
+          enrollCourse ? (
+            <>
+              <Users className="h-4 w-4 cos-primary-text" /> Enroll in {enrollCourse.code}
+            </>
+          ) : null
+        }
+        closeLabel="Close enrollment modal"
+        maxWidthClass="max-w-md"
+        onClose={() => setEnrollCourse(null)}
+      >
             <input
               autoFocus
               aria-label="Search student by name or ID code"
@@ -332,9 +335,7 @@ export const CoursesPage: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

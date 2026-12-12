@@ -84,17 +84,21 @@ export const AdminAnalyticsPanel: React.FC<{
   }, [tenant.id]);
 
   const compliantCount = Math.max(0, stats.totalStudents - stats.below75Count);
+  const rootStyle =
+    typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const warningColor = rootStyle?.getPropertyValue('--cos-warning').trim() || tenant.palette.accent;
+  const dangerColor = rootStyle?.getPropertyValue('--cos-danger').trim() || tenant.palette.primary;
 
   const feeChartData = [
     { name: 'Paid', count: stats.feePaid, color: tenant.palette.secondary },
-    { name: 'Partial', count: stats.feePartial, color: '#d97706' },
+    { name: 'Partial', count: stats.feePartial, color: warningColor },
     { name: 'Pending', count: stats.feePending, color: tenant.palette.accent },
-    { name: 'Overdue', count: stats.feeOverdue, color: '#ef4444' },
+    { name: 'Overdue', count: stats.feeOverdue, color: dangerColor },
   ];
 
   const attendanceChartData = [
     { name: '≥ 75% Target', value: compliantCount, color: tenant.palette.primary },
-    { name: 'Below 75%', value: stats.below75Count, color: '#ef4444' },
+    { name: 'Below 75%', value: stats.below75Count, color: dangerColor },
   ];
 
   return (

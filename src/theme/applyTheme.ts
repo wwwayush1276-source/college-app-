@@ -27,6 +27,20 @@ function loadFontPairingStylesheet(pairing: FontPairing) {
   document.head.appendChild(link);
 }
 
+function getOnPrimaryColor(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#ffffff';
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const r = toLinear(parseInt(clean.slice(0, 2), 16));
+  const g = toLinear(parseInt(clean.slice(2, 4), 16));
+  const b = toLinear(parseInt(clean.slice(4, 6), 16));
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.35 ? '#0f172a' : '#ffffff';
+}
+
 export function applyTenantTheme(
   branding: Pick<TenantBranding, 'layout_preset' | 'font_pairing' | 'palette'> | null
 ) {
@@ -51,6 +65,7 @@ export function applyTenantTheme(
   root.style.setProperty('--cos-primary', palette.primary);
   root.style.setProperty('--cos-secondary', palette.secondary);
   root.style.setProperty('--cos-accent', palette.accent);
+  root.style.setProperty('--cos-on-primary', getOnPrimaryColor(palette.primary));
   root.style.setProperty('--cos-bg', palette.background);
   root.style.setProperty('--cos-surface', palette.surface);
   root.style.setProperty('--cos-surface-muted', palette.surfaceMuted);

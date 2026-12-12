@@ -53,7 +53,9 @@ function categoryBadgeColor(cat: CampusMarkerCategory, tenant: TenantBranding): 
     case 'Admin':
       return tenant.palette.textMuted;
     case 'Emergency':
-      return '#ef4444';
+      return typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--cos-danger').trim() || tenant.palette.primary
+        : tenant.palette.primary;
   }
 }
 
@@ -64,12 +66,12 @@ function buildDirectionsUrl(lat: number, lng: number): string {
 function createMarkerIcon(label: string, color: string, isSelected: boolean): L.DivIcon {
   const safeLabel = label.replace(/[<>&"']/g, '');
   const ring = isSelected
-    ? 'box-shadow:0 0 0 3px #ffffff, 0 6px 14px rgba(0,0,0,0.45);transform:scale(1.08);'
-    : 'box-shadow:0 2px 8px rgba(0,0,0,0.4);';
+    ? 'box-shadow:0 0 0 3px var(--cos-on-primary), 0 6px 14px var(--cos-backdrop);transform:scale(1.08);'
+    : 'box-shadow:0 2px 8px var(--cos-backdrop);';
   return L.divIcon({
     className: 'cos-leaflet-pin',
     html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);">
-      <div style="background:${color};color:#ffffff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:9999px;white-space:nowrap;border:2px solid #ffffff;${ring}">${safeLabel}</div>
+      <div style="background:${color};color:var(--cos-on-primary);font-size:11px;font-weight:700;padding:3px 9px;border-radius:9999px;white-space:nowrap;border:2px solid var(--cos-on-primary);${ring}">${safeLabel}</div>
       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${color};"></div>
     </div>`,
     iconSize: [0, 0],
@@ -210,7 +212,7 @@ export const CampusMapCanvas: React.FC<CampusMapCanvasProps> = ({
           key={`draft-pt-${idx}`}
           center={[pt.lat, pt.lng]}
           radius={5}
-          pathOptions={{ color: '#ffffff', fillColor: drawingColor, fillOpacity: 1, weight: 2 }}
+          pathOptions={{ color: 'var(--cos-on-primary)', fillColor: drawingColor, fillOpacity: 1, weight: 2 }}
         />
       ))}
 
@@ -250,8 +252,8 @@ export const CampusMapCanvas: React.FC<CampusMapCanvasProps> = ({
                 href={buildDirectionsUrl(m.lat, m.lng)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white no-underline"
-                style={{ backgroundColor: tenant.palette.primary }}
+                className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold no-underline"
+                style={{ backgroundColor: tenant.palette.primary, color: 'var(--cos-on-primary)' }}
               >
                 <Navigation className="h-3 w-3" /> Get Walking Directions <ExternalLink className="h-3 w-3" />
               </a>

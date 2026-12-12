@@ -23,6 +23,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
 import { CampusMapSaveSchema, CampusMarkerSchema, CampusZoneSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
+import { LAYOUT_PRESETS } from '../theme/presets';
 import type {
   CampusCenter,
   CampusMapMarker,
@@ -86,7 +87,7 @@ export const CampusMapPage: React.FC = () => {
   const [zoneForm, setZoneForm] = useState({
     name: '',
     category: 'Hostel Zone',
-    color: '#6366f1',
+    color: tenant?.palette.primary ?? LAYOUT_PRESETS.modern_dark.palette.primary,
   });
 
   const [saving, setSaving] = useState(false);

@@ -11,13 +11,13 @@ import {
   ShieldCheck,
   Sparkles,
   Terminal,
-  X,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { RequestCollegeSchema } from '../lib/schemas';
 import { applyTenantTheme } from '../theme/applyTheme';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
 import { BrandMark } from '../components/BrandMark';
+import { ModalDialog } from '../components/ModalDialog';
 
 const PRESET_BADGE: Record<string, string> = {
   modern_dark: 'Modern Dark',
@@ -107,7 +107,7 @@ export const LandingPage: React.FC = () => {
         <section className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full cos-badge-success border cos-border text-xs font-medium">
-              <Sparkles className="h-3.5 w-3.5" /> Dynamic Interface Shifting • Zero-Join RLS • 20,000+ Seeded Records
+              <Sparkles className="h-3.5 w-3.5" /> Dynamic Interface Shifting • Zero-Join RLS • 10,000+ Student Scale
             </div>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
               One Hyperscale Engine.
@@ -178,81 +178,100 @@ export const LandingPage: React.FC = () => {
             </div>
           ) : tenants.length === 0 ? (
             <div className="p-8 cos-card text-center cos-text-muted text-sm">
-              No colleges found yet. Apply <code>supabase/migrations/</code> and <code>supabase/seed.sql</code> to populate Aether Tech, St. Aurelius, and Nordic Design University.
+              No colleges registered yet. Click <strong>Register Your College</strong> above or onboard an institution from the Platform Super Admin console.
             </div>
           ) : (
             <div className="grid md:grid-cols-3 gap-6">
-              {tenants.map((t) => (
-                <Link
-                  key={t.id}
-                  to={`/${t.slug}/login`}
-                  className="group rounded-2xl overflow-hidden border transition-all hover:-translate-y-1 flex flex-col justify-between"
-                  style={{
-                    backgroundColor: t.palette.surface,
-                    borderColor: t.palette.border,
-                    color: t.palette.text,
-                  }}
-                >
-                  <div className="p-6 space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <BrandMark tenant={t} size="md" />
-                      <span
-                        className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
-                        style={{
-                          backgroundColor: `${t.palette.primary}22`,
-                          color: t.palette.primary,
-                        }}
-                      >
-                        {PRESET_BADGE[t.layout_preset] ?? t.layout_preset}
-                      </span>
+              {tenants.map((t) => {
+                const isSuspended = t.status !== 'active';
+                const cardBody = (
+                  <>
+                    <div className="p-6 space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <BrandMark tenant={t} size="md" />
+                        <span
+                          className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                          style={{
+                            backgroundColor: `${t.palette.primary}22`,
+                            color: t.palette.primary,
+                          }}
+                        >
+                          {PRESET_BADGE[t.layout_preset] ?? t.layout_preset}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-display font-bold text-lg leading-snug">{t.name}</h3>
+                        <p className="text-xs mt-1 opacity-75 line-clamp-2">{t.tagline}</p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {[t.palette.primary, t.palette.secondary, t.palette.accent, t.palette.background].map(
+                          (hex, idx) => (
+                            <span
+                              key={idx}
+                              className="h-4 w-4 rounded-full border cos-border"
+                              style={{ backgroundColor: hex }}
+                              title={hex}
+                            />
+                          )
+                        )}
+                        <span className="ml-2 text-[11px] opacity-70 font-mono">/{t.slug}</span>
+                      </div>
                     </div>
 
-                    <div>
-                      <h3 className="font-display font-bold text-lg leading-snug">{t.name}</h3>
-                      <p className="text-xs mt-1 opacity-75 line-clamp-2">{t.tagline}</p>
+                    <div
+                      className="px-6 py-3.5 border-t flex items-center justify-between text-xs font-semibold"
+                      style={{
+                        borderColor: t.palette.border,
+                        backgroundColor: t.palette.surfaceMuted,
+                      }}
+                    >
+                      <span>{isSuspended ? 'Portal Suspended' : 'Enter Branded Portal'}</span>
+                      {!isSuspended && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
                     </div>
+                  </>
+                );
 
-                    <div className="flex items-center gap-1.5 pt-1">
-                      {[t.palette.primary, t.palette.secondary, t.palette.accent, t.palette.background].map(
-                        (hex, idx) => (
-                          <span
-                            key={idx}
-                            className="h-4 w-4 rounded-full border cos-border"
-                            style={{ backgroundColor: hex }}
-                            title={hex}
-                          />
-                        )
-                      )}
-                      <span className="ml-2 text-[11px] opacity-70 font-mono">/{t.slug}</span>
-                    </div>
-                  </div>
-
+                return isSuspended ? (
                   <div
-                    className="px-6 py-3.5 border-t flex items-center justify-between text-xs font-semibold"
+                    key={t.id}
+                    aria-disabled="true"
+                    className="rounded-2xl overflow-hidden border opacity-75 cursor-not-allowed flex flex-col justify-between"
                     style={{
+                      backgroundColor: t.palette.surface,
                       borderColor: t.palette.border,
-                      backgroundColor: t.palette.surfaceMuted,
+                      color: t.palette.text,
                     }}
                   >
-                    <span>{t.status === 'active' ? 'Enter Branded Portal' : 'Portal Suspended'}</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    {cardBody}
                   </div>
-                </Link>
-              ))}
+                ) : (
+                  <Link
+                    key={t.id}
+                    to={`/${t.slug}/login`}
+                    className="group rounded-2xl overflow-hidden border transition-all hover:-translate-y-1 flex flex-col justify-between"
+                    style={{
+                      backgroundColor: t.palette.surface,
+                      borderColor: t.palette.border,
+                      color: t.palette.text,
+                    }}
+                  >
+                    {cardBody}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
       </main>
 
-      {showRequestModal && (
-        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="cos-card max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Request College Onboarding</h2>
-              <button onClick={() => setShowRequestModal(false)} aria-label="Close request modal" className="p-1 rounded-lg hover:cos-surface-muted">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalDialog
+        open={showRequestModal}
+        title="Request College Onboarding"
+        closeLabel="Close request modal"
+        onClose={() => setShowRequestModal(false)}
+      >
             <p className="text-xs cos-text-muted">
               Submit your institution details. The Platform Super Admin will be notified by email to approve or reject your request.
             </p>
@@ -388,9 +407,7 @@ export const LandingPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
     </div>
   );
 };

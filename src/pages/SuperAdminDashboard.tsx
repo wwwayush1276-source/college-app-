@@ -544,34 +544,36 @@ export const SuperAdminDashboard: React.FC = () => {
                           {t.status}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right space-x-2">
-                        <Link
-                          to={`/${t.slug}/login`}
-                          className="text-xs px-2.5 py-1 rounded-lg border cos-border hover:cos-surface-muted"
-                        >
-                          Open Portal
-                        </Link>
-                        <button
-                          onClick={() => handleToggleStatus(t)}
-                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cos-border hover:cos-surface-muted cursor-pointer"
-                        >
-                          {t.status === 'active' ? (
-                            <>
-                              <ToggleRight className="h-4 w-4 cos-secondary-text" /> Suspend
-                            </>
-                          ) : (
-                            <>
-                              <ToggleLeft className="h-4 w-4 cos-danger-text" /> Activate
-                            </>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteCollege(t)}
-                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cos-border cos-danger-text hover:cos-surface-muted cursor-pointer"
-                          title={`Delete ${t.name}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Delete
-                        </button>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-2">
+                          <Link
+                            to={`/${t.slug}/login`}
+                            className="text-xs px-2.5 py-1 rounded-lg border cos-border hover:cos-surface-muted whitespace-nowrap"
+                          >
+                            Open Portal
+                          </Link>
+                          <button
+                            onClick={() => handleToggleStatus(t)}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cos-border hover:cos-surface-muted cursor-pointer whitespace-nowrap"
+                          >
+                            {t.status === 'active' ? (
+                              <>
+                                <ToggleRight className="h-4 w-4 cos-secondary-text" /> Suspend
+                              </>
+                            ) : (
+                              <>
+                                <ToggleLeft className="h-4 w-4 cos-danger-text" /> Activate
+                              </>
+                            )}
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCollege(t)}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cos-border cos-danger-text hover:cos-surface-muted cursor-pointer whitespace-nowrap"
+                            title={`Delete ${t.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

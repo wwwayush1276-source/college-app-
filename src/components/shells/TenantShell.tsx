@@ -56,11 +56,10 @@ export const TenantShell: React.FC = () => {
     return (
       <div className="min-h-screen cos-bg cos-text flex flex-col" data-shell-preset="classic_academic">
         <header
-          className="border-b-4"
+          className="border-b-4 cos-on-primary"
           style={{
             backgroundColor: tenant.palette.primary,
             borderColor: tenant.palette.secondary,
-            color: '#ffffff',
           }}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
@@ -68,37 +67,37 @@ export const TenantShell: React.FC = () => {
               <BrandMark tenant={tenant} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate text-white">
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
                     {tenant.name}
                   </h1>
-                  <span className="hidden md:inline-flex items-center gap-1 text-[11px] uppercase tracking-widest px-2 py-0.5 rounded bg-white/15 text-white/90">
+                  <span className="hidden md:inline-flex items-center gap-1 text-[11px] uppercase tracking-widest px-2 py-0.5 rounded cos-header-pill">
                     <Shield className="h-3 w-3" /> Classic Academic
                   </span>
                 </div>
-                <p className="text-xs text-white/80 truncate">{tenant.tagline}</p>
+                <p className="text-xs opacity-85 truncate">{tenant.tagline}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
               <div className="hidden sm:block text-right">
-                <div className="text-sm font-semibold text-white">{profile?.full_name}</div>
-                <div className="text-xs text-white/80">{ROLE_LABELS[role] ?? role}</div>
+                <div className="text-sm font-semibold">{profile?.full_name}</div>
+                <div className="text-xs opacity-80">{ROLE_LABELS[role] ?? role}</div>
               </div>
               <Link
                 to="/"
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded bg-white/15 hover:bg-white/25 text-white transition"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded cos-header-pill hover:opacity-90 transition"
               >
                 <SwitchCamera className="h-3.5 w-3.5" /> Switch College
               </Link>
               <button
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded bg-black/25 hover:bg-black/40 text-white transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded cos-header-pill hover:opacity-90 transition cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" /> Sign Out
               </button>
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className="lg:hidden p-2 rounded bg-white/15 text-white"
+                className="lg:hidden p-2 rounded cos-header-pill"
                 aria-label="Toggle menu"
               >
                 {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -106,7 +105,7 @@ export const TenantShell: React.FC = () => {
             </div>
           </div>
 
-          <nav className="bg-black/20 border-t border-white/10" aria-label="Horizontal Academic Navigation">
+          <nav className="cos-header-nav-bar border-t" aria-label="Horizontal Academic Navigation">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 hidden lg:flex flex-wrap items-center gap-1 py-1.5">
               {allowedItems.map((item) => {
                 const Icon = item.icon;
@@ -118,7 +117,7 @@ export const TenantShell: React.FC = () => {
                       `inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap transition ${
                         isActive
                           ? 'cos-surface cos-text shadow-sm'
-                          : 'text-white/85 hover:text-white hover:bg-white/10'
+                          : 'cos-on-primary opacity-85 hover:opacity-100 cos-header-pill'
                       }`
                     }
                   >
@@ -259,20 +258,20 @@ export const TenantShell: React.FC = () => {
           aria-label="Mobile Pill Dock"
           className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 cos-surface border cos-border rounded-full px-2 py-1.5 shadow-xl flex items-center gap-1 max-w-[94vw] overflow-x-auto"
         >
-          {allowedItems.slice(0, 5).map((item) => {
+          {allowedItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.path}
                 to={`${basePrefix}/${item.path}`}
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap transition ${
+                  `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap transition shrink-0 ${
                     isActive ? 'cos-primary-bg font-semibold' : 'cos-text-muted'
                   }`
                 }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{item.label.split(' ')[0]}</span>
+                <span>{item.label}</span>
               </NavLink>
             );
           })}

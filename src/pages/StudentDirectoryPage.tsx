@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,7 +11,6 @@ import {
   Trash2,
   Upload,
   Users,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
@@ -19,6 +18,7 @@ import { parseCsvText, SAMPLE_STUDENT_CSV } from '../lib/csv';
 import { CreateStudentSchema, EditStudentSchema, StudentCsvRowSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ModalDialog } from '../components/ModalDialog';
 import type { FeeStatus, StudentRecord, StudentStatus } from '../types/domain';
 
 interface SearchResponse {
@@ -56,6 +56,7 @@ export const StudentDirectoryPage: React.FC = () => {
   const [askingCampus, setAskingCampus] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [interpretedSummary, setInterpretedSummary] = useState<string | null>(null);
+  const skipNextFetchRef = useRef(false);
 
   const [branches, setBranches] = useState<string[]>([]);
   const [semesters, setSemesters] = useState<number[]>([]);
@@ -154,6 +155,10 @@ export const StudentDirectoryPage: React.FC = () => {
   );
 
   useEffect(() => {
+    if (skipNextFetchRef.current) {
+      skipNextFetchRef.current = false;
+      return;
+    }
     if (!useCursorNext) {
       fetchStudents();
     }
@@ -420,14 +425,34 @@ export const StudentDirectoryPage: React.FC = () => {
     if (filters.search) parts.push(`Search = "${filters.search}"`);
     setInterpretedSummary(parts.length > 0 ? parts.join(', ') : 'All students (no filter constraints)');
 
+    const nextSearch = filters.search ?? '';
+    const nextBranch = filters.branch ?? '';
+    const nextSemester = filters.semester !== undefined ? String(filters.semester) : '';
+    const nextFee = filters.fee_status ?? '';
+    const nextMaxAtt = filters.max_attendance_pct ?? null;
+    const nextSort = filters.max_attendance_pct !== undefined ? 'attendance_asc' : sortBy;
+
+    const depsChanged =
+      page !== 1 ||
+      debouncedSearch !== nextSearch ||
+      branch !== nextBranch ||
+      semester !== nextSemester ||
+      feeStatus !== nextFee ||
+      maxAttendancePct !== nextMaxAtt ||
+      sortBy !== nextSort;
+
+    if (data?.results && depsChanged) {
+      skipNextFetchRef.current = true;
+    }
+
     setPage(1);
     setUseCursorNext(false);
-    setSearchInput(filters.search ?? '');
-    setDebouncedSearch(filters.search ?? '');
-    setBranch(filters.branch ?? '');
-    setSemester(filters.semester !== undefined ? String(filters.semester) : '');
-    setFeeStatus(filters.fee_status ?? '');
-    setMaxAttendancePct(filters.max_attendance_pct ?? null);
+    setSearchInput(nextSearch);
+    setDebouncedSearch(nextSearch);
+    setBranch(nextBranch);
+    setSemester(nextSemester);
+    setFeeStatus(nextFee);
+    setMaxAttendancePct(nextMaxAtt);
     if (filters.max_attendance_pct !== undefined) {
       setSortBy('attendance_asc');
     }
@@ -813,15 +838,12 @@ export const StudentDirectoryPage: React.FC = () => {
       </div>
 
       {/* Add Student Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="cos-card max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Enroll New Student</h2>
-              <button onClick={() => setShowAddModal(false)} aria-label="Close add student modal" className="p-1 rounded-lg hover:cos-surface-muted">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalDialog
+        open={showAddModal}
+        title="Enroll New Student"
+        closeLabel="Close add student modal"
+        onClose={() => setShowAddModal(false)}
+      >
             {actionError && (
               <div className="p-3 rounded-xl border cos-alert-danger text-xs">
                 {actionError}
@@ -918,22 +940,15 @@ export const StudentDirectoryPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
 
       {/* Edit Student Modal */}
-      {editingStudent && (
-        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="cos-card max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">
-                Edit Student ({editingStudent.roll_number})
-              </h2>
-              <button onClick={() => setEditingStudent(null)} aria-label="Close edit student modal" className="p-1 rounded-lg hover:cos-surface-muted">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <ModalDialog
+        open={Boolean(editingStudent)}
+        title={editingStudent ? `Edit Student (${editingStudent.roll_number})` : ''}
+        closeLabel="Close edit student modal"
+        onClose={() => setEditingStudent(null)}
+      >
             {actionError && (
               <div className="p-3 rounded-xl border cos-alert-danger text-xs">
                 {actionError}
@@ -1025,23 +1040,20 @@ export const StudentDirectoryPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
 
       {/* CSV Bulk Import Modal */}
-      {showCsvModal && (
-        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="cos-card max-w-xl w-full p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 cos-secondary-text" /> Bulk Student CSV Import
-              </h2>
-              <button onClick={() => setShowCsvModal(false)} aria-label="Close CSV import modal" className="p-1 rounded-lg hover:cos-surface-muted">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+      <ModalDialog
+        open={showCsvModal}
+        title={
+          <>
+            <FileSpreadsheet className="h-5 w-5 cos-secondary-text" /> Bulk Student CSV Import
+          </>
+        }
+        closeLabel="Close CSV import modal"
+        maxWidthClass="max-w-xl"
+        onClose={() => setShowCsvModal(false)}
+      >
             <p className="text-xs cos-text-muted">
               Rows are Zod-validated on both client and Edge Function, batch-inserted into your college partition, and logged in the immutable audit trail.
             </p>
@@ -1116,9 +1128,7 @@ export const StudentDirectoryPage: React.FC = () => {
                 {submitting ? 'Importing Batch…' : `Import ${csvRows.length} Rows`}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalDialog>
 
       <ConfirmDialog
         open={Boolean(confirmDeleteStudent)}
