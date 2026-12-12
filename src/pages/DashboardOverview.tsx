@@ -20,6 +20,7 @@ import { DigitalQrIdCard } from '../components/DigitalQrIdCard';
 import { AdminAnalyticsPanel } from '../components/portals/AdminAnalyticsPanel';
 import { FacultyWorkspacePanel } from '../components/portals/FacultyWorkspacePanel';
 import { Target75Calculator } from '../components/portals/Target75Calculator';
+import { AttendanceEarlyWarningCard } from '../components/portals/AttendanceEarlyWarningCard';
 import type { NoticeEvent, StudentRecord } from '../types/domain';
 
 export const DashboardOverview: React.FC = () => {
@@ -329,6 +330,7 @@ export const DashboardOverview: React.FC = () => {
           {role === 'student' && studentProfile && (
             <>
               <DigitalQrIdCard tenant={tenant} student={studentProfile} />
+              <AttendanceEarlyWarningCard />
               <Target75Calculator initialPct={studentProfile.attendance_pct} />
             </>
           )}
