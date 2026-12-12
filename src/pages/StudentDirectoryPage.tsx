@@ -47,9 +47,15 @@ export const StudentDirectoryPage: React.FC = () => {
   const [branch, setBranch] = useState('');
   const [semester, setSemester] = useState('');
   const [feeStatus, setFeeStatus] = useState<'' | FeeStatus>('');
-  const [below75Only, setBelow75Only] = useState(false);
+  const [maxAttendancePct, setMaxAttendancePct] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState('name_asc');
   const [useCursorNext, setUseCursorNext] = useState(false);
+
+  // Ask Campus (Admin natural-language query)
+  const [askQuery, setAskQuery] = useState('');
+  const [askingCampus, setAskingCampus] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [interpretedSummary, setInterpretedSummary] = useState<string | null>(null);
 
   const [branches, setBranches] = useState<string[]>([]);
   const [semesters, setSemesters] = useState<number[]>([]);
@@ -126,7 +132,7 @@ export const StudentDirectoryPage: React.FC = () => {
         p_page_size: pageSize,
         p_cursor_name: cursorOverride ? cursorOverride.name : null,
         p_cursor_id: cursorOverride ? cursorOverride.id : null,
-        p_max_attendance_pct: below75Only ? 75 : null,
+        p_max_attendance_pct: maxAttendancePct,
       });
 
       const elapsed = Math.round(performance.now() - t0);
@@ -144,7 +150,7 @@ export const StudentDirectoryPage: React.FC = () => {
         setTotalCount(Number(parsed.total_count ?? 0));
       }
     },
-    [debouncedSearch, branch, semester, feeStatus, below75Only, sortBy, page, pageSize]
+    [debouncedSearch, branch, semester, feeStatus, maxAttendancePct, sortBy, page, pageSize]
   );
 
   useEffect(() => {
@@ -156,7 +162,7 @@ export const StudentDirectoryPage: React.FC = () => {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const handleCursorNext = () => {
-    if (!below75Only && sortBy === 'name_asc' && rows.length === pageSize) {
+    if (maxAttendancePct === null && sortBy === 'name_asc' && rows.length === pageSize) {
       const last = rows[rows.length - 1];
       setUseCursorNext(true);
       setPage((p) => p + 1);
@@ -369,6 +375,85 @@ export const StudentDirectoryPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleAskCampus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = askQuery.trim();
+    if (!q) return;
+
+    setAskingCampus(true);
+    setAskError(null);
+
+    const { data, error } = await supabase.functions.invoke('ask-campus', {
+      body: { question: q },
+    });
+
+    setAskingCampus(false);
+
+    if (error || data?.error) {
+      let msg = data?.error ?? error?.message ?? 'I could not understand that, try rephrasing.';
+      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+      if (!data?.error && ctx && typeof ctx.json === 'function') {
+        try {
+          const parsed = await ctx.json();
+          if (parsed?.error) msg = parsed.error;
+        } catch {
+          // ignore parse failure
+        }
+      }
+      setAskError(msg);
+      return;
+    }
+
+    const filters = (data?.filters ?? {}) as {
+      branch?: string;
+      semester?: number;
+      fee_status?: FeeStatus;
+      max_attendance_pct?: number;
+      search?: string;
+    };
+
+    const parts: string[] = [];
+    if (filters.branch) parts.push(`Branch = ${filters.branch}`);
+    if (filters.semester !== undefined) parts.push(`Semester = ${filters.semester}`);
+    if (filters.max_attendance_pct !== undefined) parts.push(`Attendance < ${filters.max_attendance_pct}%`);
+    if (filters.fee_status) parts.push(`Fee Status = ${filters.fee_status}`);
+    if (filters.search) parts.push(`Search = "${filters.search}"`);
+    setInterpretedSummary(parts.length > 0 ? parts.join(', ') : 'All students (no filter constraints)');
+
+    setPage(1);
+    setUseCursorNext(false);
+    setSearchInput(filters.search ?? '');
+    setDebouncedSearch(filters.search ?? '');
+    setBranch(filters.branch ?? '');
+    setSemester(filters.semester !== undefined ? String(filters.semester) : '');
+    setFeeStatus(filters.fee_status ?? '');
+    setMaxAttendancePct(filters.max_attendance_pct ?? null);
+    if (filters.max_attendance_pct !== undefined) {
+      setSortBy('attendance_asc');
+    }
+
+    if (data?.results) {
+      const res = data.results as SearchResponse;
+      setRows(res.items ?? []);
+      setTotalCount(Number(res.total_count ?? 0));
+    }
+  };
+
+  const clearAskCampus = () => {
+    setAskQuery('');
+    setAskError(null);
+    setInterpretedSummary(null);
+    setPage(1);
+    setUseCursorNext(false);
+    setSearchInput('');
+    setDebouncedSearch('');
+    setBranch('');
+    setSemester('');
+    setFeeStatus('');
+    setMaxAttendancePct(null);
+    setSortBy('name_asc');
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -422,6 +507,54 @@ export const StudentDirectoryPage: React.FC = () => {
         )}
       </div>
 
+      {/* Ask Campus Natural-Language Filter (Admin only) */}
+      {role === 'college_admin' && (
+        <div className="cos-card p-4 space-y-3">
+          <form onSubmit={handleAskCampus} className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Sparkles className="h-4 w-4 cos-primary-text absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                maxLength={300}
+                aria-label="Ask Campus natural language student search"
+                value={askQuery}
+                onChange={(e) => setAskQuery(e.target.value)}
+                placeholder='Ask Campus: e.g. "Show Computer Science semester 5 students with attendance below 75%"'
+                className="w-full pl-9 pr-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={askingCampus || askQuery.trim().length < 2}
+              className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {askingCampus ? 'Interpreting…' : 'Ask Campus'}
+            </button>
+          </form>
+
+          {askError && (
+            <div className="p-2.5 rounded-xl border cos-alert-warning text-xs">
+              {askError}
+            </div>
+          )}
+
+          {interpretedSummary && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl cos-surface-muted border cos-border text-xs">
+              <span>
+                <strong>Interpreted as:</strong> {interpretedSummary} (edit any filter below)
+              </span>
+              <button
+                type="button"
+                onClick={clearAskCampus}
+                className="text-xs cos-primary-text font-semibold underline cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Filters Bar */}
       <div className="cos-card p-4 space-y-3">
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -448,6 +581,9 @@ export const StudentDirectoryPage: React.FC = () => {
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
           >
             <option value="">All Branches</option>
+            {branch && !branches.includes(branch) && (
+              <option value={branch}>{branch}</option>
+            )}
             {branches.map((b) => (
               <option key={b} value={b}>
                 {b}
@@ -466,6 +602,9 @@ export const StudentDirectoryPage: React.FC = () => {
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
           >
             <option value="">All Semesters</option>
+            {semester && !semesters.includes(Number(semester)) && (
+              <option value={semester}>Semester {semester}</option>
+            )}
             {semesters.map((sem) => (
               <option key={sem} value={String(sem)}>
                 Semester {sem}
@@ -505,6 +644,7 @@ export const StudentDirectoryPage: React.FC = () => {
               <option value="name_desc">Name Z–A</option>
               <option value="cgpa_desc">Highest CGPA</option>
               <option value="roll_asc">Roll Number</option>
+              <option value="attendance_asc">Lowest Attendance</option>
             </select>
           </div>
         </div>
@@ -515,17 +655,19 @@ export const StudentDirectoryPage: React.FC = () => {
             onClick={() => {
               setPage(1);
               setUseCursorNext(false);
-              setBelow75Only((v) => !v);
+              setMaxAttendancePct((v) => (v === 75 ? null : 75));
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-              below75Only ? 'cos-alert-warning' : 'cos-border cos-surface-muted cos-text-muted hover:cos-text'
+              maxAttendancePct !== null ? 'cos-alert-warning' : 'cos-border cos-surface-muted cos-text-muted hover:cos-text'
             }`}
           >
-            Attendance Below 75%
+            {maxAttendancePct !== null && maxAttendancePct !== 75
+              ? `Attendance < ${maxAttendancePct}%`
+              : 'Attendance Below 75%'}
           </button>
-          {below75Only && (
+          {maxAttendancePct !== null && (
             <span className="text-[11px] cos-text-muted">
-              Server-side filter active: showing students with attendance &lt; 75% (25/page)
+              Server-side filter active: showing students with attendance &lt; {maxAttendancePct}% (25/page)
             </span>
           )}
         </div>
@@ -664,7 +806,7 @@ export const StudentDirectoryPage: React.FC = () => {
               onClick={handleCursorNext}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
             >
-              Next {sortBy === 'name_asc' && !below75Only ? '(Keyset)' : ''} <ChevronRight className="h-3.5 w-3.5" />
+              Next {sortBy === 'name_asc' && maxAttendancePct === null ? '(Keyset)' : ''} <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
