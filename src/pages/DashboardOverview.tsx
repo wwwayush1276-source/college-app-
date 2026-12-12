@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CreditCard,
   FolderOpen,
+  KeyRound,
   MapPin,
   Megaphone,
   Palette,
@@ -21,6 +22,8 @@ import { AdminAnalyticsPanel } from '../components/portals/AdminAnalyticsPanel';
 import { FacultyWorkspacePanel } from '../components/portals/FacultyWorkspacePanel';
 import { Target75Calculator } from '../components/portals/Target75Calculator';
 import { AttendanceEarlyWarningCard } from '../components/portals/AttendanceEarlyWarningCard';
+import { ChangePasswordCard } from '../components/ChangePasswordCard';
+import { ModalDialog } from '../components/ModalDialog';
 import type { NoticeEvent, StudentRecord } from '../types/domain';
 
 export const DashboardOverview: React.FC = () => {
@@ -39,6 +42,7 @@ export const DashboardOverview: React.FC = () => {
   const [recentNotices, setRecentNotices] = useState<NoticeEvent[]>([]);
   const [studentProfile, setStudentProfile] = useState<StudentRecord | null>(null);
   const [branchOnlyNotices, setBranchOnlyNotices] = useState(true);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     if (!tenant || !role || !user) return;
@@ -156,6 +160,13 @@ export const DashboardOverview: React.FC = () => {
           >
             <MapPin className="h-4 w-4 cos-secondary-text" /> Open Campus Map
           </Link>
+          <button
+            type="button"
+            onClick={() => setShowChangePasswordModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border cos-border cos-surface-muted text-xs font-semibold cursor-pointer hover:opacity-90"
+          >
+            <KeyRound className="h-4 w-4 cos-primary-text" /> Change Password
+          </button>
         </div>
       </div>
 
@@ -371,6 +382,15 @@ export const DashboardOverview: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ModalDialog
+        open={showChangePasswordModal}
+        title="Change Password"
+        closeLabel="Close change password modal"
+        onClose={() => setShowChangePasswordModal(false)}
+      >
+        <ChangePasswordCard embedded />
+      </ModalDialog>
     </div>
   );
 };

@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
           password: pwd,
           email_confirm: true,
           app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'student' },
-          user_metadata: { full_name: input.full_name },
+          user_metadata: { full_name: input.full_name, must_change_password: true },
         });
         if (userErr || !createdUser.user) {
           return jsonResponse({ error: userErr?.message ?? 'Failed to create auth user' }, 400);
@@ -236,7 +236,7 @@ Deno.serve(async (req) => {
         password: input.password,
         email_confirm: true,
         app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'faculty' },
-        user_metadata: { full_name: input.full_name },
+        user_metadata: { full_name: input.full_name, must_change_password: true },
       });
       if (userErr || !createdUser.user) {
         return jsonResponse({ error: userErr?.message ?? 'Failed to create faculty account' }, 400);

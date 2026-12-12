@@ -200,6 +200,27 @@ export const PasswordUpdateSchema = z
     path: ['confirmPassword'],
   });
 
+export const ChangePasswordWithCurrentSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Current password is required')
+      .max(72, 'Password must be 72 characters or fewer'),
+    password: z
+      .string()
+      .min(10, 'New password must be at least 10 characters')
+      .max(72, 'Password must be 72 characters or fewer'),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+  .refine((v) => v.password !== v.currentPassword, {
+    message: 'New password must be different from current password',
+    path: ['password'],
+  });
+
 export function scoreToGrade(score: number): { letter: string; points: number } {
   if (score >= 95) return { letter: 'A+', points: 4.0 };
   if (score >= 90) return { letter: 'A', points: 4.0 };

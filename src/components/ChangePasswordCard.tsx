@@ -1,15 +1,21 @@
 import React, { useId, useState } from 'react';
 import { Check, KeyRound, Lock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { PasswordUpdateSchema } from '../lib/schemas';
+import { ChangePasswordWithCurrentSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 
-export const ChangePasswordCard: React.FC<{ title?: string; description?: string }> = ({
+export const ChangePasswordCard: React.FC<{
+  title?: string;
+  description?: string;
+  embedded?: boolean;
+}> = ({
   title = 'Change Password',
-  description = 'Update your account password. Minimum 10 characters required.',
+  description = 'Verify your current password and enter a new password (minimum 10 characters).',
+  embedded = false,
 }) => {
-  const { session, user } = useAuth();
+  const { session, user, mustChangePassword, refreshUser } = useAuth();
   const idPrefix = useId();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
@@ -21,45 +27,70 @@ export const ChangePasswordCard: React.FC<{ title?: string; description?: string
     setErrMsg(null);
     setOkMsg(null);
 
-    if (!session || !user) {
+    if (!session || !user || !user.email) {
       setErrMsg('An active authenticated session is required to change your password.');
       return;
     }
 
-    const parsed = PasswordUpdateSchema.safeParse({ password, confirmPassword });
+    const parsed = ChangePasswordWithCurrentSchema.safeParse({
+      currentPassword,
+      password,
+      confirmPassword,
+    });
     if (!parsed.success) {
       setErrMsg(parsed.error.issues[0]?.message ?? 'Invalid password input');
       return;
     }
 
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({
-      password: parsed.data.password,
+    const { error: verifyErr } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: parsed.data.currentPassword,
     });
-    setSaving(false);
 
+    if (verifyErr) {
+      setSaving(false);
+      setErrMsg('Current password is incorrect.');
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser(
+      mustChangePassword
+        ? { password: parsed.data.password, data: { must_change_password: false } }
+        : { password: parsed.data.password }
+    );
     if (error) {
+      setSaving(false);
       setErrMsg(error.message);
       return;
     }
 
+    if (mustChangePassword) {
+      await refreshUser();
+    }
+    setSaving(false);
+    setCurrentPassword('');
     setPassword('');
     setConfirmPassword('');
     setOkMsg('Password updated successfully.');
   };
 
   return (
-    <section className="cos-card p-6 space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-display font-bold text-lg flex items-center gap-2">
-            <KeyRound className="h-5 w-5 cos-primary-text shrink-0" />
-            {title}
-          </h2>
-          <p className="text-xs cos-text-muted mt-1">{description}</p>
+    <section className={embedded ? 'space-y-4' : 'cos-card p-6 space-y-4'}>
+      {!embedded && (
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-lg flex items-center gap-2">
+              <KeyRound className="h-5 w-5 cos-primary-text shrink-0" />
+              {title}
+            </h2>
+            <p className="text-xs cos-text-muted mt-1">{description}</p>
+          </div>
+          <Lock className="h-4 w-4 cos-text-muted shrink-0 mt-1" />
         </div>
-        <Lock className="h-4 w-4 cos-text-muted shrink-0 mt-1" />
-      </div>
+      )}
+
+      {embedded && <p className="text-xs cos-text-muted">{description}</p>}
 
       {errMsg && (
         <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{errMsg}</div>
@@ -71,6 +102,22 @@ export const ChangePasswordCard: React.FC<{ title?: string; description?: string
       )}
 
       <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-4 items-end">
+        <div className="sm:col-span-2 space-y-1.5">
+          <label htmlFor={`${idPrefix}-current-password`} className="text-xs font-semibold">
+            Current Password
+          </label>
+          <input
+            id={`${idPrefix}-current-password`}
+            type="password"
+            required
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Enter your current password"
+            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+          />
+        </div>
+
         <div className="space-y-1.5">
           <label htmlFor={`${idPrefix}-new-password`} className="text-xs font-semibold">
             New Password
