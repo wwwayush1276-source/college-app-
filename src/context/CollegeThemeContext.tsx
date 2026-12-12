@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { applyTenantTheme } from '../theme/applyTheme';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
@@ -24,18 +24,22 @@ export const CollegeThemeProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadCollegeBySlug = useCallback(async (slug: string | null): Promise<TenantBranding | null> => {
+    const reqId = ++requestIdRef.current;
     setActiveSlug(slug);
     if (!slug) {
       setCollege(null);
       setError(null);
+      setLoading(false);
       applyTenantTheme(null);
       return null;
     }
 
     if (!isSupabaseConfigured) {
       setError('Supabase environment variables are not configured.');
+      setLoading(false);
       return null;
     }
 
@@ -46,6 +50,8 @@ export const CollegeThemeProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const { data, error: rpcErr } = await supabase.rpc('get_college_branding', {
         p_slug: slug,
       });
+
+      if (reqId !== requestIdRef.current) return null;
 
       if (rpcErr) {
         setError(rpcErr.message);
@@ -70,7 +76,9 @@ export const CollegeThemeProvider: React.FC<{ children: React.ReactNode }> = ({ 
       applyTenantTheme(branding);
       return branding;
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

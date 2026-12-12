@@ -102,6 +102,8 @@ const CollegePortalRoutes = (
           <Route path="brand-studio" element={<BrandStudioPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
         </Route>
+
+        <Route path="*" element={<RoleDashboardRedirect />} />
       </Route>
     </Route>
   </Route>
@@ -120,7 +122,9 @@ export const App: React.FC = () => {
               <Route path="/admin" element={<TopLevelPortalRedirect />} />
               <Route path="/admin/*" element={<TopLevelPortalRedirect />} />
               <Route path="/student" element={<TopLevelPortalRedirect />} />
+              <Route path="/student/*" element={<TopLevelPortalRedirect />} />
               <Route path="/faculty" element={<TopLevelPortalRedirect />} />
+              <Route path="/faculty/*" element={<TopLevelPortalRedirect />} />
               <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
               <Route element={<RequireSuperAdmin />}>
                 <Route path="/platform-admin" element={<SuperAdminDashboard />} />

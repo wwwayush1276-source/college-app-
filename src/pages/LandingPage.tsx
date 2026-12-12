@@ -295,7 +295,17 @@ export const LandingPage: React.FC = () => {
                 });
                 setReqSubmitting(false);
                 if (error || data?.error) {
-                  setReqMsg({ type: 'err', text: data?.error ?? error?.message ?? 'Submission failed' });
+                  let msg = data?.error ?? error?.message ?? 'Submission failed';
+                  const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+                  if (!data?.error && ctx && typeof ctx.json === 'function') {
+                    try {
+                      const errBody = await ctx.json();
+                      if (errBody?.error) msg = errBody.error;
+                    } catch {
+                      // ignore parse failure
+                    }
+                  }
+                  setReqMsg({ type: 'err', text: msg });
                   return;
                 }
                 setReqMsg({
