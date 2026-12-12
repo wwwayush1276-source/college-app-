@@ -308,7 +308,7 @@ Deno.serve(async (req) => {
         password: input.admin_password,
         email_confirm: true,
         app_metadata: { college_id: college.id, tenant_id: college.id, role: 'college_admin' },
-        user_metadata: { full_name: input.admin_name },
+        user_metadata: { full_name: input.admin_name, must_change_password: true },
       });
 
       if (userErr || !adminUser.user) {

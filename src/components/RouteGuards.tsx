@@ -73,9 +73,12 @@ export const TenantLoaderLayout: React.FC = () => {
   return <Outlet />;
 };
 
-export const RequireCollegeAuth: React.FC<{ allowedRoles?: AppRole[] }> = ({ allowedRoles }) => {
+export const RequireCollegeAuth: React.FC<{
+  allowedRoles?: AppRole[];
+  allowMustChangePassword?: boolean;
+}> = ({ allowedRoles, allowMustChangePassword = false }) => {
   const { college: tenant } = useCollegeTheme();
-  const { user, role, tenantId, loading } = useAuth();
+  const { user, role, tenantId, mustChangePassword, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -95,16 +98,27 @@ export const RequireCollegeAuth: React.FC<{ allowedRoles?: AppRole[] }> = ({ all
     return <Navigate to={`${basePrefix}/login`} replace />;
   }
 
+  const home = role === 'student' ? 'student' : role === 'faculty' ? 'faculty' : 'admin';
+
+  if (mustChangePassword && !allowMustChangePassword) {
+    return <Navigate to={`${basePrefix}/set-password`} replace />;
+  }
+
+  if (!mustChangePassword && allowMustChangePassword) {
+    return <Navigate to={`${basePrefix}/${home}`} replace />;
+  }
+
   if (allowedRoles && !allowedRoles.includes(role)) {
-    const home = role === 'student' ? 'student' : role === 'faculty' ? 'faculty' : 'admin';
     return <Navigate to={`${basePrefix}/${home}`} replace />;
   }
 
   return <Outlet />;
 };
 
-export const RequireSuperAdmin: React.FC = () => {
-  const { user, role, tenantId, loading } = useAuth();
+export const RequireSuperAdmin: React.FC<{ allowMustChangePassword?: boolean }> = ({
+  allowMustChangePassword = false,
+}) => {
+  const { user, role, tenantId, mustChangePassword, loading } = useAuth();
 
   if (loading) {
     return (
@@ -116,6 +130,14 @@ export const RequireSuperAdmin: React.FC = () => {
 
   if (!user || role !== 'super_admin' || tenantId !== null) {
     return <Navigate to="/platform-admin/login" replace />;
+  }
+
+  if (mustChangePassword && !allowMustChangePassword) {
+    return <Navigate to="/platform-admin/set-password" replace />;
+  }
+
+  if (!mustChangePassword && allowMustChangePassword) {
+    return <Navigate to="/platform-admin" replace />;
   }
 
   return <Outlet />;

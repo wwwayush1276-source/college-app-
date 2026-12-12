@@ -5,6 +5,7 @@ import {
   CreditCard,
   FileText,
   FolderOpen,
+  KeyRound,
   LayoutDashboard,
   MapPin,
   Megaphone,
@@ -34,6 +35,7 @@ export const TENANT_NAV_ITEMS: NavItemConfig[] = [
   { path: 'notices-events', label: 'Notices & Events', icon: Megaphone, roles: ['college_admin', 'faculty', 'student'], group: 'campus' },
   { path: 'campus-content', label: 'Campus Content', icon: FolderOpen, roles: ['college_admin', 'faculty', 'student'], group: 'campus' },
   { path: 'campus-map', label: 'Campus Map', icon: MapPin, roles: ['college_admin', 'faculty', 'student'], group: 'campus' },
+  { path: 'settings', label: 'Account & Password', icon: KeyRound, roles: ['college_admin', 'faculty', 'student'], group: 'core' },
   { path: 'brand-studio', label: 'Brand Studio', icon: Palette, roles: ['college_admin'], group: 'admin' },
   { path: 'audit-logs', label: 'Audit Logs', icon: ShieldCheck, roles: ['college_admin'], group: 'admin' },
 ];

@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
 import { BrandMark } from '../components/BrandMark';
+import { ForgotPasswordSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 import { LAYOUT_PRESETS } from '../theme/presets';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
@@ -33,6 +34,13 @@ export const CollegeLoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSending, setForgotSending] = useState(false);
+  const [forgotDoneMsg, setForgotDoneMsg] = useState<string | null>(null);
+  const [forgotErrMsg, setForgotErrMsg] = useState<string | null>(null);
+
+  const navSuccessMsg = (location.state as { message?: string } | null)?.message ?? null;
 
   useEffect(() => {
     supabase.rpc('list_public_colleges').then(({ data }) => {
@@ -61,6 +69,23 @@ export const CollegeLoginPage: React.FC = () => {
     }
 
     navigate(`${makeBase(tenant.slug)}/${roleTargetPath(role)}`);
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotErrMsg(null);
+    setForgotDoneMsg(null);
+    const parsed = ForgotPasswordSchema.safeParse({ email: forgotEmail });
+    if (!parsed.success) {
+      setForgotErrMsg(parsed.error.issues[0]?.message ?? 'Enter a valid email address');
+      return;
+    }
+    setForgotSending(true);
+    await supabase.auth.resetPasswordForEmail(parsed.data.email.toLowerCase(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setForgotSending(false);
+    setForgotDoneMsg('If that email exists, a reset link has been sent.');
   };
 
   const otherCollege = colleges.find((c) => c.slug !== tenant.slug);
@@ -101,6 +126,12 @@ export const CollegeLoginPage: React.FC = () => {
         </p>
       </div>
 
+      {navSuccessMsg && (
+        <div className="p-3.5 rounded-xl border cos-alert-success text-xs font-medium">
+          {navSuccessMsg}
+        </div>
+      )}
+
       {errorMsg && (
         <div className="p-3.5 rounded-xl border cos-alert-danger text-xs font-medium flex items-start gap-2">
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
@@ -108,42 +139,98 @@ export const CollegeLoginPage: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleLogin} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="college-login-email" className="text-xs font-semibold">Institutional Email</label>
-          <input
-            id="college-login-email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={`you@${tenant.slug}.edu`}
-            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
-          />
-        </div>
+      {!showForgot ? (
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="college-login-email" className="text-xs font-semibold">Institutional Email</label>
+            <input
+              id="college-login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={`you@${tenant.slug}.edu`}
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+            />
+          </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="college-login-password" className="text-xs font-semibold">Password</label>
-          <input
-            id="college-login-password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
-          />
-        </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="college-login-password" className="text-xs font-semibold">Password</label>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotErrMsg(null);
+                  setForgotDoneMsg(null);
+                  setShowForgot(true);
+                }}
+                className="text-xs font-medium cos-primary-text hover:underline cursor-pointer"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <input
+              id="college-login-password"
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+            />
+          </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full py-2.5 px-4 rounded-xl cos-primary-bg font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 transition cursor-pointer"
-        >
-          <KeyRound className="h-4 w-4" />
-          {submitting ? 'Verifying Tenant & Role…' : 'Sign In'}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-2.5 px-4 rounded-xl cos-primary-bg font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 transition cursor-pointer"
+          >
+            <KeyRound className="h-4 w-4" />
+            {submitting ? 'Verifying Tenant & Role…' : 'Sign In'}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          <p className="text-xs cos-text-muted">
+            Enter your registered email address to receive a password reset link.
+          </p>
+          {forgotErrMsg && (
+            <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{forgotErrMsg}</div>
+          )}
+          {forgotDoneMsg && (
+            <div className="p-3 rounded-xl border cos-alert-success text-xs font-medium">{forgotDoneMsg}</div>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="college-forgot-email" className="text-xs font-semibold">Institutional Email</label>
+            <input
+              id="college-forgot-email"
+              type="email"
+              required
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder={`you@${tenant.slug}.edu`}
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowForgot(false)}
+              className="px-3.5 py-2 rounded-xl border cos-border text-xs font-medium cursor-pointer"
+            >
+              Back to Sign In
+            </button>
+            <button
+              type="submit"
+              disabled={forgotSending}
+              className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {forgotSending ? 'Sending…' : 'Send Reset Link'}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 

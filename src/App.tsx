@@ -28,6 +28,15 @@ const CampusContentPage = lazy(() => import('./pages/CampusContentPage').then((m
 const CampusMapPage = lazy(() => import('./pages/CampusMapPage').then((m) => ({ default: m.CampusMapPage })));
 const BrandStudioPage = lazy(() => import('./pages/BrandStudioPage').then((m) => ({ default: m.BrandStudioPage })));
 const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })));
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const SetNewPasswordPage = lazy(() =>
+  import('./pages/SetNewPasswordPage').then((m) => ({ default: m.SetNewPasswordPage }))
+);
+const AccountSettingsPage = lazy(() =>
+  import('./pages/AccountSettingsPage').then((m) => ({ default: m.AccountSettingsPage }))
+);
 
 const PageLoadingFallback: React.FC = () => (
   <div className="min-h-screen cos-bg cos-text flex items-center justify-center p-6">
@@ -67,6 +76,10 @@ const CollegePortalRoutes = (
     <Route index element={<Navigate to="login" replace />} />
     <Route path="login" element={<CollegeLoginPage />} />
 
+    <Route element={<RequireCollegeAuth allowMustChangePassword />}>
+      <Route path="set-password" element={<SetNewPasswordPage />} />
+    </Route>
+
     <Route element={<RequireCollegeAuth />}>
       <Route element={<TenantShell />}>
         <Route path="dashboard" element={<RoleDashboardRedirect />} />
@@ -89,6 +102,7 @@ const CollegePortalRoutes = (
         <Route path="notices-events" element={<NoticesEventsPage />} />
         <Route path="campus-content" element={<CampusContentPage />} />
         <Route path="campus-map" element={<CampusMapPage />} />
+        <Route path="settings" element={<AccountSettingsPage />} />
 
         <Route element={<RequireCollegeAuth allowedRoles={['college_admin', 'faculty']} />}>
           <Route path="students" element={<StudentDirectoryPage />} />
@@ -125,7 +139,11 @@ export const App: React.FC = () => {
               <Route path="/student/*" element={<TopLevelPortalRedirect />} />
               <Route path="/faculty" element={<TopLevelPortalRedirect />} />
               <Route path="/faculty/*" element={<TopLevelPortalRedirect />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
+              <Route element={<RequireSuperAdmin allowMustChangePassword />}>
+                <Route path="/platform-admin/set-password" element={<SetNewPasswordPage />} />
+              </Route>
               <Route element={<RequireSuperAdmin />}>
                 <Route path="/platform-admin" element={<SuperAdminDashboard />} />
               </Route>

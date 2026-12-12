@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { OnboardCollegeSchema } from '../lib/schemas';
+import { ChangePasswordCard } from '../components/ChangePasswordCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   normalizeCollegeBranding,
@@ -622,6 +623,11 @@ export const SuperAdminDashboard: React.FC = () => {
             </button>
           </div>
         </section>
+
+        <ChangePasswordCard
+          title="Account & Password Security"
+          description="Update your Platform Super Admin password. Minimum 10 characters required."
+        />
       </main>
 
       <ConfirmDialog

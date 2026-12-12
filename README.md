@@ -66,9 +66,5 @@ CampusOS is a multi-tenant, white-label college operating system built with **Vi
 
 ---
 
-## Dev-Only Seed Accounts (`supabase/seed.sql`, Password: `CampusOS2026!`)
-> **Warning:** Never seed or keep these demo credentials in a production database.
-- **Platform Super Admin** (`/platform-admin/login`): `superadmin@campusos.dev`
-- **Aether Tech (Modern Dark)** (`/aether-tech/login`): `admin@aether.edu`, `faculty@aether.edu`, `student@aether.edu`
-- **St. Aurelius (Classic Academic)** (`/st-aurelius/login`): `admin@aurelius.edu`, `faculty@aurelius.edu`, `student@aurelius.edu`
-- **Nordic Design (Minimalist Light)** (`/nordic-design/login`): `admin@nordic.edu`, `faculty@nordic.edu`, `student@nordic.edu`
+## Demo Accounts Retired
+Public demo accounts and shared credentials have been retired. Provision all college admins, faculty, and students through **Super Admin Onboarding** or the `manage-users` Edge Function, and see [`supabase/maintenance/README.md`](supabase/maintenance/README.md) if retiring legacy seeded accounts in an existing database.

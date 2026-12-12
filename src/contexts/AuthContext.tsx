@@ -9,6 +9,7 @@ interface AuthContextValue {
   profile: UserProfile | null;
   role: AppRole | null;
   tenantId: string | null;
+  mustChangePassword: boolean;
   loading: boolean;
   signInToCollege: (
     email: string,
@@ -17,6 +18,7 @@ interface AuthContextValue {
   ) => Promise<{ error: string | null; role?: AppRole | null }>;
   signInSuperAdmin: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  refreshUser: () => Promise<void>;
   logAuditEvent: (params: {
     action: string;
     targetType?: string;
@@ -224,12 +226,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(null);
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      setUser(data.user);
+    }
+  }, []);
+
   const appMeta = (user?.app_metadata ?? {}) as Record<string, unknown>;
+  const userMeta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const role = (appMeta.role as AppRole | undefined) ?? profile?.role ?? null;
   const tenantId =
     ((appMeta.college_id ?? appMeta.tenant_id) as string | null | undefined) ??
     profile?.college_id ??
     null;
+  const mustChangePassword = Boolean(userMeta.must_change_password);
 
   return (
     <AuthContext.Provider
@@ -239,10 +250,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         role,
         tenantId,
+        mustChangePassword,
         loading,
         signInToCollege,
         signInSuperAdmin,
         signOut,
+        refreshUser,
         logAuditEvent,
       }}
     >

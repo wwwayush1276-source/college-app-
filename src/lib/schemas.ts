@@ -183,6 +183,23 @@ export const RequestCollegeSchema = z.object({
   website: z.string().optional(),
 });
 
+export const ForgotPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address').max(160),
+});
+
+export const PasswordUpdateSchema = z
+  .object({
+    password: z
+      .string()
+      .min(10, 'Password must be at least 10 characters')
+      .max(72, 'Password must be 72 characters or fewer'),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export function scoreToGrade(score: number): { letter: string; points: number } {
   if (score >= 95) return { letter: 'A+', points: 4.0 };
   if (score >= 90) return { letter: 'A', points: 4.0 };
