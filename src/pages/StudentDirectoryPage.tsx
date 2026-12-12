@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   X,
@@ -322,6 +323,35 @@ export const StudentDirectoryPage: React.FC = () => {
     fetchStudents();
   };
 
+  const handleDeleteStudent = async (stu: StudentRecord) => {
+    if (!tenant) return;
+    const confirmed = window.confirm(
+      `Delete student ${stu.full_name} (${stu.roll_number})? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    const { error } = await supabase
+      .from('students')
+      .delete()
+      .eq('id', stu.id)
+      .eq('college_id', tenant.id);
+
+    if (error) {
+      setFetchError(error.message);
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'STUDENT_DELETED',
+      targetType: 'student',
+      targetId: stu.id,
+      severity: 'warning',
+      metadata: { roll_number: stu.roll_number, full_name: stu.full_name },
+      tenantId: tenant.id,
+    });
+    fetchStudents();
+  };
+
   const handleExportCurrentPageCsv = () => {
     if (rows.length === 0) return;
     const headers = ['roll_number', 'full_name', 'email', 'branch', 'semester', 'cgpa', 'attendance_pct', 'fee_status', 'status'];
@@ -606,13 +636,23 @@ export const StudentDirectoryPage: React.FC = () => {
                     </td>
                     {role === 'college_admin' && (
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(stu)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border cos-surface-muted text-xs font-medium hover:opacity-90 cursor-pointer"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" /> Edit
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(stu)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border cos-surface-muted text-xs font-medium hover:opacity-90 cursor-pointer"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteStudent(stu)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border cos-surface-muted cos-danger-text text-xs font-medium hover:opacity-90 cursor-pointer"
+                            title={`Delete ${stu.full_name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
