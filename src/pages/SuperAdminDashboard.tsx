@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ToggleLeft,
   ToggleRight,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -29,7 +30,7 @@ import {
 const PAGE_SIZE = 25;
 
 export const SuperAdminDashboard: React.FC = () => {
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, logAuditEvent } = useAuth();
   const navigate = useNavigate();
 
   const [tenants, setTenants] = useState<TenantBranding[]>([]);
@@ -88,6 +89,29 @@ export const SuperAdminDashboard: React.FC = () => {
       body: { action: 'toggle_tenant_status', target_tenant_id: t.id, status: nextStatus },
     });
     if (!error) await loadData();
+  };
+
+  const handleDeleteCollege = async (t: TenantBranding) => {
+    const confirmed = window.confirm(
+      `Permanently delete "${t.name}" (/${t.slug}) and all of its students, courses, and data? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    const { error } = await supabase.from('colleges').delete().eq('id', t.id);
+    if (error) {
+      setFormErr(error.message);
+      return;
+    }
+
+    await logAuditEvent({
+      action: 'TENANT_DELETED',
+      targetType: 'college',
+      targetId: t.id,
+      severity: 'critical',
+      metadata: { slug: t.slug, name: t.name },
+      tenantId: null,
+    });
+    await loadData();
   };
 
   const handleOnboard = async (e: React.FormEvent) => {
@@ -363,6 +387,13 @@ export const SuperAdminDashboard: React.FC = () => {
                               <ToggleLeft className="h-4 w-4 cos-danger-text" /> Activate
                             </>
                           )}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteCollege(t)}
+                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cos-border cos-danger-text hover:cos-surface-muted cursor-pointer"
+                          title={`Delete ${t.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
                         </button>
                       </td>
                     </tr>
