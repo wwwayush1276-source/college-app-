@@ -326,29 +326,19 @@ export const StudentDirectoryPage: React.FC = () => {
   const handleDeleteStudent = async (stu: StudentRecord) => {
     if (!tenant) return;
     const confirmed = window.confirm(
-      `Delete student ${stu.full_name} (${stu.roll_number})? This action cannot be undone.`
+      `Delete student ${stu.full_name} (${stu.roll_number}) and revoke their login access? This action cannot be undone.`
     );
     if (!confirmed) return;
 
-    const { error } = await supabase
-      .from('students')
-      .delete()
-      .eq('id', stu.id)
-      .eq('college_id', tenant.id);
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'delete_student', student_id: stu.id },
+    });
 
-    if (error) {
-      setFetchError(error.message);
+    if (error || data?.error) {
+      setFetchError(data?.error ?? error?.message ?? 'Failed to delete student');
       return;
     }
 
-    await logAuditEvent({
-      action: 'STUDENT_DELETED',
-      targetType: 'student',
-      targetId: stu.id,
-      severity: 'warning',
-      metadata: { roll_number: stu.roll_number, full_name: stu.full_name },
-      tenantId: tenant.id,
-    });
     fetchStudents();
   };
 

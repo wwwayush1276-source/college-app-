@@ -41,6 +41,11 @@ const ToggleTenantStatusSchema = z.object({
   status: z.enum(['active', 'suspended']),
 });
 
+const DeleteStudentSchema = z.object({
+  action: z.literal('delete_student'),
+  student_id: z.string().uuid(),
+});
+
 const PRESET_PALETTES = {
   modern_dark: {
     primary: '#6366f1',
@@ -154,6 +159,56 @@ Deno.serve(async (req) => {
       });
 
       return jsonResponse({ student }, 201);
+    }
+
+    if (body?.action === 'delete_student') {
+      if (auth.role !== 'college_admin' || !auth.collegeId) {
+        return jsonResponse({ error: 'College Admin privileges required' }, 403);
+      }
+      const input = DeleteStudentSchema.parse(body);
+
+      const { data: student, error: fetchErr } = await auth.adminClient
+        .from('students')
+        .select('id, user_id, roll_number, full_name')
+        .eq('id', input.student_id)
+        .eq('college_id', auth.collegeId)
+        .maybeSingle();
+
+      if (fetchErr || !student) {
+        return jsonResponse({ error: fetchErr?.message ?? 'Student not found in your college' }, 404);
+      }
+
+      const { error: delErr } = await auth.adminClient
+        .from('students')
+        .delete()
+        .eq('id', student.id)
+        .eq('college_id', auth.collegeId);
+
+      if (delErr) {
+        return jsonResponse({ error: delErr.message }, 400);
+      }
+
+      if (student.user_id) {
+        await auth.adminClient.auth.admin.deleteUser(student.user_id);
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: auth.collegeId,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'STUDENT_DELETED',
+        target_type: 'student',
+        target_id: student.id,
+        severity: 'warning',
+        metadata: {
+          roll_number: student.roll_number,
+          full_name: student.full_name,
+          auth_user_deleted: Boolean(student.user_id),
+        },
+      });
+
+      return jsonResponse({ deleted: true, auth_user_deleted: Boolean(student.user_id) });
     }
 
     if (body?.action === 'create_faculty') {
