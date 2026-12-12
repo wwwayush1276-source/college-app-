@@ -7,9 +7,11 @@ import {
   Layers,
   Lock,
   Palette,
+  Plus,
   ShieldCheck,
   Sparkles,
   Terminal,
+  X,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { applyTenantTheme } from '../theme/applyTheme';
@@ -26,6 +28,20 @@ export const LandingPage: React.FC = () => {
   const [tenants, setTenants] = useState<TenantBranding[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqMsg, setReqMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [reqForm, setReqForm] = useState({
+    college_name: '',
+    slug: '',
+    short_name: '',
+    tagline: 'Unified Campus Operating System',
+    layout_preset: 'minimalist_light' as 'modern_dark' | 'classic_academic' | 'minimalist_light',
+    font_pairing: 'dm_sans_inter' as 'jakarta_mono' | 'merriweather_source' | 'dm_sans_inter',
+    requester_name: '',
+    requester_email: '',
+    notes: '',
+  });
 
   useEffect(() => {
     applyTenantTheme(null);
@@ -61,13 +77,26 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          <Link
-            to="/platform-admin/login"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl cos-surface border cos-border hover:cos-surface-muted text-xs font-semibold cos-text transition"
-          >
-            <ShieldCheck className="h-4 w-4 cos-secondary-text" />
-            Platform Super Admin
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setReqMsg(null);
+                setShowRequestModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Register Your College
+            </button>
+            <Link
+              to="/platform-admin/login"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl cos-surface border cos-border hover:cos-surface-muted text-xs font-semibold cos-text transition"
+            >
+              <ShieldCheck className="h-4 w-4 cos-secondary-text" />
+              Platform Super Admin
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -212,6 +241,131 @@ export const LandingPage: React.FC = () => {
           )}
         </section>
       </main>
+
+      {showRequestModal && (
+        <div className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="cos-card max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Request College Onboarding</h2>
+              <button onClick={() => setShowRequestModal(false)} className="p-1 rounded-lg hover:cos-surface-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs cos-text-muted">
+              Submit your institution details. The Platform Super Admin will be notified by email to approve or reject your request.
+            </p>
+            {reqMsg && (
+              <div className={`p-3 rounded-xl border text-xs ${reqMsg.type === 'ok' ? 'cos-alert-success' : 'cos-alert-danger'}`}>
+                {reqMsg.text}
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setReqMsg(null);
+                setReqSubmitting(true);
+                const { data, error } = await supabase.functions.invoke('request-college', {
+                  body: reqForm,
+                });
+                setReqSubmitting(false);
+                if (error || data?.error) {
+                  setReqMsg({ type: 'err', text: data?.error ?? error?.message ?? 'Submission failed' });
+                  return;
+                }
+                setReqMsg({
+                  type: 'ok',
+                  text: 'Request submitted! The Super Admin has been notified for approval.',
+                });
+                setReqForm({
+                  college_name: '',
+                  slug: '',
+                  short_name: '',
+                  tagline: 'Unified Campus Operating System',
+                  layout_preset: 'minimalist_light',
+                  font_pairing: 'dm_sans_inter',
+                  requester_name: '',
+                  requester_email: '',
+                  notes: '',
+                });
+              }}
+              className="space-y-3"
+            >
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="College Full Name"
+                  value={reqForm.college_name}
+                  onChange={(e) => setReqForm({ ...reqForm, college_name: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  placeholder="Slug (e.g. mmmut-gorakhpur)"
+                  value={reqForm.slug}
+                  onChange={(e) => setReqForm({ ...reqForm, slug: e.target.value.toLowerCase() })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  placeholder="Short Name (e.g. MMMUT)"
+                  value={reqForm.short_name}
+                  onChange={(e) => setReqForm({ ...reqForm, short_name: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <select
+                  value={reqForm.layout_preset}
+                  onChange={(e) =>
+                    setReqForm({ ...reqForm, layout_preset: e.target.value as 'modern_dark' | 'classic_academic' | 'minimalist_light' })
+                  }
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                >
+                  <option value="modern_dark">Modern Tech</option>
+                  <option value="classic_academic">Classic Academic</option>
+                  <option value="minimalist_light">Minimalist Mobile-First</option>
+                </select>
+                <input
+                  required
+                  placeholder="Your Name"
+                  value={reqForm.requester_name}
+                  onChange={(e) => setReqForm({ ...reqForm, requester_name: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="Your Admin Email"
+                  value={reqForm.requester_email}
+                  onChange={(e) => setReqForm({ ...reqForm, requester_email: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Optional notes for Super Admin"
+                  value={reqForm.notes}
+                  onChange={(e) => setReqForm({ ...reqForm, notes: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRequestModal(false)}
+                  className="px-4 py-2 rounded-xl border cos-border text-xs"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={reqSubmitting}
+                  className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+                >
+                  {reqSubmitting ? 'Submitting…' : 'Submit Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

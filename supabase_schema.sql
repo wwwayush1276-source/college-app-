@@ -1345,3 +1345,31 @@ GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 
+-- ============================================================================
+-- 14. PUBLIC COLLEGE ONBOARDING REQUESTS (Super Admin Approval Queue)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.college_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  college_name TEXT NOT NULL CHECK (char_length(trim(college_name)) BETWEEN 2 AND 120),
+  slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND char_length(slug) BETWEEN 2 AND 48),
+  short_name TEXT NOT NULL CHECK (char_length(trim(short_name)) BETWEEN 2 AND 24),
+  tagline TEXT NOT NULL DEFAULT 'Unified Campus Operating System',
+  layout_preset TEXT NOT NULL DEFAULT 'minimalist_light' CHECK (layout_preset IN ('modern_dark', 'classic_academic', 'minimalist_light')),
+  font_pairing TEXT NOT NULL DEFAULT 'dm_sans_inter' CHECK (font_pairing IN ('jakarta_mono', 'merriweather_source', 'dm_sans_inter')),
+  requester_name TEXT NOT NULL CHECK (char_length(trim(requester_name)) BETWEEN 2 AND 120),
+  requester_email TEXT NOT NULL CHECK (requester_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.college_requests ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY college_requests_super_admin_all
+  ON public.college_requests FOR ALL TO authenticated
+  USING ((SELECT public.is_super_admin()))
+  WITH CHECK ((SELECT public.is_super_admin()));
+
+GRANT ALL ON public.college_requests TO service_role;
+GRANT SELECT, UPDATE, DELETE ON public.college_requests TO authenticated;
+

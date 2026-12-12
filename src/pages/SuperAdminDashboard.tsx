@@ -27,6 +27,21 @@ import {
   type TenantBranding,
 } from '../types/domain';
 
+interface CollegeRequestRow {
+  id: string;
+  college_name: string;
+  slug: string;
+  short_name: string;
+  tagline: string;
+  layout_preset: LayoutPreset;
+  font_pairing: FontPairing;
+  requester_name: string;
+  requester_email: string;
+  notes: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+}
+
 const PAGE_SIZE = 25;
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -34,6 +49,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const [tenants, setTenants] = useState<TenantBranding[]>([]);
+  const [requests, setRequests] = useState<CollegeRequestRow[]>([]);
   const [stats, setStats] = useState<Record<string, PlatformCollegeStats>>({});
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [logsPage, setLogsPage] = useState(1);
@@ -59,7 +75,7 @@ export const SuperAdminDashboard: React.FC = () => {
     const from = (logsPage - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    const [{ data: tData }, { data: sData }, { data: lData, count }] = await Promise.all([
+    const [{ data: tData }, { data: sData }, { data: lData, count }, { data: rData }] = await Promise.all([
       supabase.from('colleges').select('*').order('created_at', { ascending: true }),
       supabase.rpc('get_platform_college_stats'),
       supabase
@@ -67,9 +83,15 @@ export const SuperAdminDashboard: React.FC = () => {
         .select('*', { count: 'exact' })
         .order('created_at', { ascending: false })
         .range(from, to),
+      supabase
+        .from('college_requests')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false }),
     ]);
 
     setTenants(((tData as CollegeRow[]) ?? []).map(normalizeCollegeBranding));
+    setRequests((rData as CollegeRequestRow[]) ?? []);
     const map: Record<string, PlatformCollegeStats> = {};
     ((sData as PlatformCollegeStats[]) ?? []).forEach((row) => {
       map[row.college_id] = row;
@@ -111,6 +133,40 @@ export const SuperAdminDashboard: React.FC = () => {
       metadata: { slug: t.slug, name: t.name },
       tenantId: null,
     });
+    await loadData();
+  };
+
+  const handleApproveRequest = async (req: CollegeRequestRow) => {
+    const tempPassword = `Campus${Math.random().toString(36).slice(2, 8)}!1`;
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: {
+        action: 'onboard_college',
+        slug: req.slug,
+        name: req.college_name,
+        short_name: req.short_name,
+        tagline: req.tagline,
+        layout_preset: req.layout_preset,
+        font_pairing: req.font_pairing,
+        admin_name: req.requester_name,
+        admin_email: req.requester_email,
+        admin_password: tempPassword,
+      },
+    });
+
+    if (error || data?.error) {
+      setFormErr(data?.error ?? error?.message ?? 'Approval onboarding failed');
+      return;
+    }
+
+    await supabase.from('college_requests').update({ status: 'approved' }).eq('id', req.id);
+    window.alert(
+      `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email}: ${tempPassword}`
+    );
+    await loadData();
+  };
+
+  const handleRejectRequest = async (req: CollegeRequestRow) => {
+    await supabase.from('college_requests').update({ status: 'rejected' }).eq('id', req.id);
     await loadData();
   };
 
@@ -220,6 +276,54 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Pending College Onboarding Requests */}
+        {requests.length > 0 && (
+          <section className="cos-card overflow-hidden">
+            <div className="p-5 border-b cos-border flex items-center justify-between">
+              <div>
+                <h2 className="font-display font-bold text-lg">
+                  Pending College Approval Requests ({requests.length})
+                </h2>
+                <p className="text-xs cos-text-muted">
+                  Approve to provision the college and initial admin account, or reject.
+                </p>
+              </div>
+            </div>
+            <div className="divide-y cos-border">
+              {requests.map((req) => (
+                <div key={req.id} className="p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-sm">
+                      {req.college_name}{' '}
+                      <span className="font-mono-code font-normal cos-text-muted">(/{req.slug})</span>
+                    </div>
+                    <div className="cos-text-muted">
+                      Requester: <strong>{req.requester_name}</strong> ({req.requester_email}) • Preset: {req.layout_preset}
+                    </div>
+                    {req.notes && <div className="cos-text-muted italic">&ldquo;{req.notes}&rdquo;</div>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleApproveRequest(req)}
+                      className="px-3 py-1.5 rounded-lg cos-secondary-bg font-semibold cursor-pointer"
+                    >
+                      Approve &amp; Onboard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRejectRequest(req)}
+                      className="px-3 py-1.5 rounded-lg border cos-border cos-danger-text font-semibold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Colleges Table */}
         <section className="cos-card overflow-hidden">
