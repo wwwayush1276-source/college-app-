@@ -11,9 +11,18 @@ const RequestCollegeSchema = z.object({
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
   requester_name: z.string().trim().min(2).max(120),
   requester_email: z.string().trim().email().max(160),
-  admin_password: z.string().min(8).max(72),
   notes: z.string().trim().max(500).optional(),
+  website: z.string().optional(),
 });
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -24,8 +33,8 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     const resendKey = Deno.env.get('RESEND_API_KEY');
-    const adminEmail = Deno.env.get('SUPER_ADMIN_EMAIL') || 'www.ayush1276@gmail.com';
-    const appUrl = Deno.env.get('APP_URL') || 'https://college-app-yckq-q5f1o8q6a-codeophiles.vercel.app';
+    const adminEmail = Deno.env.get('SUPER_ADMIN_EMAIL');
+    const appUrl = Deno.env.get('APP_URL');
 
     if (!supabaseUrl || !serviceKey) {
       return jsonResponse({ error: 'Missing Supabase server configuration' }, 500);
@@ -34,9 +43,49 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const input = RequestCollegeSchema.parse(body);
 
+    // Honeypot check: silently succeed without inserting or emailing
+    if (input.website && input.website.trim().length > 0) {
+      return jsonResponse({ request: null, email_sent: false }, 201);
+    }
+
     const adminClient = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    const normalizedEmail = input.requester_email.toLowerCase();
+    const clientIp =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip')?.trim() ||
+      null;
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+    const { count: emailCount, error: emailCountErr } = await adminClient
+      .from('college_requests')
+      .select('id', { count: 'exact', head: true })
+      .eq('requester_email', normalizedEmail)
+      .gte('created_at', oneHourAgo);
+
+    if (emailCountErr) {
+      return jsonResponse({ error: emailCountErr.message }, 500);
+    }
+    if ((emailCount ?? 0) >= 3) {
+      return jsonResponse({ error: 'Too many requests from this email. Please try again later.' }, 429);
+    }
+
+    if (clientIp) {
+      const { count: ipCount, error: ipCountErr } = await adminClient
+        .from('college_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('ip', clientIp)
+        .gte('created_at', oneHourAgo);
+
+      if (ipCountErr) {
+        return jsonResponse({ error: ipCountErr.message }, 500);
+      }
+      if ((ipCount ?? 0) >= 3) {
+        return jsonResponse({ error: 'Too many requests from this IP address. Please try again later.' }, 429);
+      }
+    }
 
     const { data: requestRow, error: insErr } = await adminClient
       .from('college_requests')
@@ -48,8 +97,8 @@ Deno.serve(async (req) => {
         layout_preset: input.layout_preset,
         font_pairing: input.font_pairing,
         requester_name: input.requester_name,
-        requester_email: input.requester_email.toLowerCase(),
-        admin_password: input.admin_password,
+        requester_email: normalizedEmail,
+        ip: clientIp,
         notes: input.notes ?? null,
         status: 'pending',
       })
@@ -61,7 +110,16 @@ Deno.serve(async (req) => {
     }
 
     let emailSent = false;
-    if (resendKey) {
+    if (!resendKey || !adminEmail || !appUrl) {
+      console.warn('Skipping college request email: missing RESEND_API_KEY, SUPER_ADMIN_EMAIL, or APP_URL.');
+    } else {
+      const safeCollegeName = escapeHtml(input.college_name);
+      const safeSlug = escapeHtml(input.slug);
+      const safeShortName = escapeHtml(input.short_name);
+      const safeRequesterName = escapeHtml(input.requester_name);
+      const safeRequesterEmail = escapeHtml(normalizedEmail);
+      const safeNotes = input.notes ? escapeHtml(input.notes) : '';
+
       const emailRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -74,12 +132,12 @@ Deno.serve(async (req) => {
           subject: `New College Approval Request: ${input.college_name}`,
           html: `
             <h2>New College Onboarding Request</h2>
-            <p><strong>College:</strong> ${input.college_name} (<code>/${input.slug}</code>)</p>
-            <p><strong>Short Name:</strong> ${input.short_name}</p>
-            <p><strong>Theme Preset:</strong> ${input.layout_preset}</p>
-            <p><strong>Requester:</strong> ${input.requester_name} (${input.requester_email})</p>
-            ${input.notes ? `<p><strong>Notes:</strong> ${input.notes}</p>` : ''}
-            <p><a href="${appUrl}/platform-admin">Open Super Admin Panel to Approve or Reject</a></p>
+            <p><strong>College:</strong> ${safeCollegeName} (<code>/${safeSlug}</code>)</p>
+            <p><strong>Short Name:</strong> ${safeShortName}</p>
+            <p><strong>Theme Preset:</strong> ${escapeHtml(input.layout_preset)}</p>
+            <p><strong>Requester:</strong> ${safeRequesterName} (${safeRequesterEmail})</p>
+            ${safeNotes ? `<p><strong>Notes:</strong> ${safeNotes}</p>` : ''}
+            <p><a href="${escapeHtml(appUrl)}/platform-admin">Open Super Admin Panel to Approve or Reject</a></p>
           `,
         }),
       });

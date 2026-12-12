@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Lock, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { applyTenantTheme } from '../theme/applyTheme';
 
@@ -22,20 +22,6 @@ export const SuperAdminLoginPage: React.FC = () => {
     setSubmitting(true);
     setError(null);
     const res = await signInSuperAdmin(email, password);
-    setSubmitting(false);
-    if (res.error) {
-      setError(res.error);
-      return;
-    }
-    navigate('/platform-admin');
-  };
-
-  const quickFillDemo = async () => {
-    setEmail('superadmin@campusos.dev');
-    setPassword('CampusOS2026!');
-    setSubmitting(true);
-    setError(null);
-    const res = await signInSuperAdmin('superadmin@campusos.dev', 'CampusOS2026!');
     setSubmitting(false);
     if (res.error) {
       setError(res.error);
@@ -109,16 +95,6 @@ export const SuperAdminLoginPage: React.FC = () => {
               {submitting ? 'Authenticating…' : 'Sign In as Platform Operator'}
             </button>
           </form>
-
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={quickFillDemo}
-            className="w-full py-2.5 px-3 rounded-xl border cos-border cos-surface-muted hover:opacity-90 text-xs font-medium cos-text flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 cos-secondary-text" />
-            Demo Login: superadmin@campusos.dev
-          </button>
         </div>
       </div>
     </div>

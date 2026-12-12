@@ -37,7 +37,6 @@ interface CollegeRequestRow {
   font_pairing: FontPairing;
   requester_name: string;
   requester_email: string;
-  admin_password?: string | null;
   notes: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
@@ -58,6 +57,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [piiProbeResult, setPiiProbeResult] = useState<string | null>(null);
   const [showOnboard, setShowOnboard] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -139,7 +139,10 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const handleApproveRequest = async (req: CollegeRequestRow) => {
     setFormErr(null);
-    const chosenPassword = req.admin_password || `Campus${Math.random().toString(36).slice(2, 8)}!1`;
+    setSuccessMsg(null);
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const tempPassword = `Cos!${Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12)}9A`;
     const { data, error } = await supabase.functions.invoke('manage-users', {
       body: {
         action: 'onboard_college',
@@ -151,7 +154,7 @@ export const SuperAdminDashboard: React.FC = () => {
         font_pairing: req.font_pairing,
         admin_name: req.requester_name,
         admin_email: req.requester_email,
-        admin_password: chosenPassword,
+        admin_password: tempPassword,
       },
     });
 
@@ -170,10 +173,8 @@ export const SuperAdminDashboard: React.FC = () => {
     }
 
     await supabase.from('college_requests').update({ status: 'approved' }).eq('id', req.id);
-    window.alert(
-      req.admin_password
-        ? `Approved "${req.college_name}"! ${req.requester_email} can now log in at /${req.slug}/login with their chosen password.`
-        : `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email}: ${chosenPassword}`
+    setSuccessMsg(
+      `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email} (shown once): ${tempPassword}`
     );
     await loadData();
   };
@@ -268,6 +269,18 @@ export const SuperAdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setFormErr(null)}
+              className="text-xs underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {successMsg && (
+          <div className="p-3 rounded-xl border text-sm cos-alert-success flex items-center justify-between gap-3">
+            <span>{successMsg}</span>
+            <button
+              type="button"
+              onClick={() => setSuccessMsg(null)}
               className="text-xs underline cursor-pointer shrink-0"
             >
               Dismiss

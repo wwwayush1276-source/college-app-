@@ -40,8 +40,8 @@ export const LandingPage: React.FC = () => {
     font_pairing: 'dm_sans_inter' as 'jakarta_mono' | 'merriweather_source' | 'dm_sans_inter',
     requester_name: '',
     requester_email: '',
-    admin_password: '',
     notes: '',
+    website: '',
   });
 
   useEffect(() => {
@@ -286,8 +286,8 @@ export const LandingPage: React.FC = () => {
                   font_pairing: 'dm_sans_inter',
                   requester_name: '',
                   requester_email: '',
-                  admin_password: '',
                   notes: '',
+                  website: '',
                 });
               }}
               className="space-y-3"
@@ -341,13 +341,14 @@ export const LandingPage: React.FC = () => {
                   className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
                 />
                 <input
-                  required
-                  type="password"
-                  minLength={8}
-                  placeholder="Choose Admin Password (min 8 chars)"
-                  value={reqForm.admin_password}
-                  onChange={(e) => setReqForm({ ...reqForm, admin_password: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  type="text"
+                  name="website"
+                  value={reqForm.website}
+                  onChange={(e) => setReqForm({ ...reqForm, website: e.target.value })}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
                 />
                 <textarea
                   rows={2}

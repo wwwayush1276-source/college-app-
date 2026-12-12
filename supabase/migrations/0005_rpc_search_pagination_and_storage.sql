@@ -1,13 +1,65 @@
 -- 0005_rpc_search_pagination_and_storage.sql
--- High-scale student search/pagination RPC, Super Admin aggregate stats RPC,
--- tamper-proof audit logger RPC, and tenant-isolated Supabase Storage buckets + RLS.
+-- Public college branding RPCs, 25-row paginated search RPC, Super Admin aggregate
+-- telemetry, hardened audit logger RPC, and college-isolated Storage buckets + RLS.
 
--- 1. High-scale Student Search & Keyset/Page-Jump RPC (SECURITY INVOKER: enforces strict RLS!)
+-- 1. Public pre-login college branding RPCs
+CREATE OR REPLACE FUNCTION public.get_college_branding(p_slug TEXT)
+RETURNS TABLE (
+  id UUID,
+  slug TEXT,
+  name TEXT,
+  short_name TEXT,
+  tagline TEXT,
+  logo_url TEXT,
+  map_image_url TEXT,
+  status TEXT,
+  theme_config JSONB
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    c.id, c.slug, c.name, c.short_name, c.tagline,
+    c.logo_url, c.map_image_url, c.status, c.theme_config
+  FROM public.colleges c
+  WHERE c.slug = lower(trim(p_slug))
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.list_public_colleges()
+RETURNS TABLE (
+  id UUID,
+  slug TEXT,
+  name TEXT,
+  short_name TEXT,
+  tagline TEXT,
+  logo_url TEXT,
+  status TEXT,
+  theme_config JSONB
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    c.id, c.slug, c.name, c.short_name, c.tagline,
+    c.logo_url, c.status, c.theme_config
+  FROM public.colleges c
+  ORDER BY c.created_at ASC;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_college_branding(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_public_colleges() TO anon, authenticated;
+
+-- 2. 25 rows/page indexed search (SECURITY INVOKER enforces strict RLS!)
 CREATE OR REPLACE FUNCTION public.search_students_paginated(
   p_search TEXT DEFAULT NULL,
-  p_department TEXT DEFAULT NULL,
-  p_year INT DEFAULT NULL,
-  p_status public.student_status DEFAULT NULL,
+  p_branch TEXT DEFAULT NULL,
+  p_semester INT DEFAULT NULL,
+  p_fee_status TEXT DEFAULT NULL,
   p_sort_by TEXT DEFAULT 'name_asc',
   p_page INT DEFAULT 1,
   p_page_size INT DEFAULT 25,
@@ -22,74 +74,71 @@ SET search_path = public
 AS $$
 DECLARE
   v_search TEXT := NULLIF(trim(p_search), '');
-  v_dept TEXT := NULLIF(trim(p_department), '');
+  v_branch TEXT := NULLIF(trim(p_branch), '');
   v_page INT := GREATEST(1, COALESCE(p_page, 1));
-  v_limit INT := LEAST(100, GREATEST(5, COALESCE(p_page_size, 25)));
+  v_limit INT := LEAST(25, GREATEST(5, COALESCE(p_page_size, 25)));
   v_offset INT := (v_page - 1) * v_limit;
   v_total BIGINT := 0;
   v_items JSONB;
 BEGIN
-  -- Total count (uses composite / pg_trgm indexes + RLS tenant filter)
   SELECT COUNT(*)
   INTO v_total
   FROM public.students s
-  WHERE (v_dept IS NULL OR s.department = v_dept)
-    AND (p_year IS NULL OR s.enrollment_year = p_year)
-    AND (p_status IS NULL OR s.status = p_status)
+  WHERE (v_branch IS NULL OR s.branch = v_branch)
+    AND (p_semester IS NULL OR s.semester = p_semester)
+    AND (p_fee_status IS NULL OR s.fee_status = p_fee_status)
     AND (
       v_search IS NULL
       OR s.full_name ILIKE '%' || v_search || '%'
+      OR s.roll_number ILIKE '%' || v_search || '%'
       OR s.email ILIKE '%' || v_search || '%'
-      OR s.student_code ILIKE '%' || v_search || '%'
     );
 
   IF p_sort_by = 'name_asc' AND p_cursor_name IS NOT NULL AND p_cursor_id IS NOT NULL THEN
-    -- True keyset cursor path (O(1) seek via idx_students_tenant_name_keyset)
     SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
     INTO v_items
     FROM (
       SELECT
-        s.id, s.tenant_id, s.user_id, s.student_code, s.full_name, s.email,
-        s.department, s.enrollment_year, s.semester, s.status, s.gpa, s.phone,
-        s.guardian_name, s.created_at
+        s.id, s.college_id, s.user_id, s.roll_number, s.full_name, s.email,
+        s.branch, s.semester, s.enrollment_year, s.cgpa, s.attendance_pct,
+        s.fee_status, s.status, s.created_at
       FROM public.students s
-      WHERE (v_dept IS NULL OR s.department = v_dept)
-        AND (p_year IS NULL OR s.enrollment_year = p_year)
-        AND (p_status IS NULL OR s.status = p_status)
+      WHERE (v_branch IS NULL OR s.branch = v_branch)
+        AND (p_semester IS NULL OR s.semester = p_semester)
+        AND (p_fee_status IS NULL OR s.fee_status = p_fee_status)
         AND (
           v_search IS NULL
           OR s.full_name ILIKE '%' || v_search || '%'
+          OR s.roll_number ILIKE '%' || v_search || '%'
           OR s.email ILIKE '%' || v_search || '%'
-          OR s.student_code ILIKE '%' || v_search || '%'
         )
         AND (s.full_name, s.id) > (p_cursor_name, p_cursor_id)
       ORDER BY s.full_name ASC, s.id ASC
       LIMIT v_limit
     ) t;
   ELSE
-    -- Indexed page-jump path
     SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
     INTO v_items
     FROM (
       SELECT
-        s.id, s.tenant_id, s.user_id, s.student_code, s.full_name, s.email,
-        s.department, s.enrollment_year, s.semester, s.status, s.gpa, s.phone,
-        s.guardian_name, s.created_at
+        s.id, s.college_id, s.user_id, s.roll_number, s.full_name, s.email,
+        s.branch, s.semester, s.enrollment_year, s.cgpa, s.attendance_pct,
+        s.fee_status, s.status, s.created_at
       FROM public.students s
-      WHERE (v_dept IS NULL OR s.department = v_dept)
-        AND (p_year IS NULL OR s.enrollment_year = p_year)
-        AND (p_status IS NULL OR s.status = p_status)
+      WHERE (v_branch IS NULL OR s.branch = v_branch)
+        AND (p_semester IS NULL OR s.semester = p_semester)
+        AND (p_fee_status IS NULL OR s.fee_status = p_fee_status)
         AND (
           v_search IS NULL
           OR s.full_name ILIKE '%' || v_search || '%'
+          OR s.roll_number ILIKE '%' || v_search || '%'
           OR s.email ILIKE '%' || v_search || '%'
-          OR s.student_code ILIKE '%' || v_search || '%'
         )
       ORDER BY
         CASE WHEN p_sort_by = 'name_asc' THEN s.full_name END ASC,
         CASE WHEN p_sort_by = 'name_desc' THEN s.full_name END DESC,
-        CASE WHEN p_sort_by = 'gpa_desc' THEN s.gpa END DESC,
-        CASE WHEN p_sort_by = 'newest' THEN s.created_at END DESC,
+        CASE WHEN p_sort_by = 'cgpa_desc' THEN s.cgpa END DESC,
+        CASE WHEN p_sort_by = 'roll_asc' THEN s.roll_number END ASC,
         s.id ASC
       LIMIT v_limit
       OFFSET v_offset
@@ -105,10 +154,10 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.search_students_paginated(TEXT, TEXT, INT, public.student_status, TEXT, INT, INT, TEXT, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.search_students_paginated(TEXT, TEXT, INT, TEXT, TEXT, INT, INT, TEXT, UUID) TO authenticated;
 
--- 2. Distinct departments & counts for current user's tenant (SECURITY INVOKER)
-CREATE OR REPLACE FUNCTION public.get_tenant_student_facets()
+-- 3. Distinct branches & semesters for current user's college (SECURITY INVOKER)
+CREATE OR REPLACE FUNCTION public.get_college_student_facets()
 RETURNS JSONB
 LANGUAGE sql
 STABLE
@@ -116,27 +165,26 @@ SECURITY INVOKER
 SET search_path = public
 AS $$
   SELECT jsonb_build_object(
-    'departments', COALESCE((
-      SELECT jsonb_agg(dept ORDER BY dept)
-      FROM (SELECT DISTINCT department AS dept FROM public.students) d
+    'branches', COALESCE((
+      SELECT jsonb_agg(b ORDER BY b)
+      FROM (SELECT DISTINCT branch AS b FROM public.students) x
     ), '[]'::jsonb),
-    'years', COALESCE((
-      SELECT jsonb_agg(yr ORDER BY yr DESC)
-      FROM (SELECT DISTINCT enrollment_year AS yr FROM public.students) y
+    'semesters', COALESCE((
+      SELECT jsonb_agg(sem ORDER BY sem ASC)
+      FROM (SELECT DISTINCT semester AS sem FROM public.students) y
     ), '[]'::jsonb)
   );
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_tenant_student_facets() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_college_student_facets() TO authenticated;
 
--- 3. Super Admin aggregate-only telemetry (explicitly zero student PII)
-CREATE OR REPLACE FUNCTION public.get_platform_tenant_stats()
+-- 4. Aggregate-only Super Admin telemetry (zero student PII)
+CREATE OR REPLACE FUNCTION public.get_platform_college_stats()
 RETURNS TABLE (
-  tenant_id UUID,
+  college_id UUID,
   student_count BIGINT,
   faculty_count BIGINT,
   course_count BIGINT,
-  content_count BIGINT,
   audit_count BIGINT
 )
 LANGUAGE plpgsql
@@ -145,33 +193,32 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  IF NOT public.is_super_admin() THEN
+  IF NOT (SELECT public.is_super_admin()) THEN
     RAISE EXCEPTION 'Forbidden: Super Admin privileges required';
   END IF;
 
   RETURN QUERY
   SELECT
-    t.id AS tenant_id,
-    (SELECT COUNT(*) FROM public.students s WHERE s.tenant_id = t.id) AS student_count,
-    (SELECT COUNT(*) FROM public.profiles p WHERE p.tenant_id = t.id AND p.role = 'faculty') AS faculty_count,
-    (SELECT COUNT(*) FROM public.courses c WHERE c.tenant_id = t.id) AS course_count,
-    (SELECT COUNT(*) FROM public.campus_contents cc WHERE cc.tenant_id = t.id) AS content_count,
-    (SELECT COUNT(*) FROM public.audit_logs al WHERE al.tenant_id = t.id) AS audit_count
-  FROM public.tenants t
-  ORDER BY t.created_at ASC;
+    c.id AS college_id,
+    (SELECT COUNT(*) FROM public.students s WHERE s.college_id = c.id),
+    (SELECT COUNT(*) FROM public.profiles p WHERE p.college_id = c.id AND p.role = 'faculty'),
+    (SELECT COUNT(*) FROM public.courses crs WHERE crs.college_id = c.id),
+    (SELECT COUNT(*) FROM public.audit_logs al WHERE al.college_id = c.id)
+  FROM public.colleges c
+  ORDER BY c.created_at ASC;
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_platform_tenant_stats() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_platform_college_stats() TO authenticated;
 
--- 4. Safe Audit Logger RPC (prevents client spoofing of actor_user_id)
+-- 5. Hardened Tamper-Proof Audit Logger RPC
 CREATE OR REPLACE FUNCTION public.log_audit_event(
   p_action TEXT,
   p_target_type TEXT DEFAULT NULL,
   p_target_id TEXT DEFAULT NULL,
-  p_severity public.audit_severity DEFAULT 'info',
+  p_severity TEXT DEFAULT 'info',
   p_metadata JSONB DEFAULT '{}'::jsonb,
-  p_tenant_id UUID DEFAULT NULL
+  p_college_id UUID DEFAULT NULL
 )
 RETURNS UUID
 LANGUAGE plpgsql
@@ -180,40 +227,71 @@ SET search_path = public
 AS $$
 DECLARE
   v_id UUID;
-  v_uid UUID := auth.uid();
-  v_role TEXT := COALESCE(public.current_role()::text, 'anonymous');
-  v_email TEXT := COALESCE(auth.jwt() ->> 'email', p_metadata ->> 'attempted_email');
-  v_tenant UUID := COALESCE(public.current_tenant_id(), p_tenant_id);
+  v_uid UUID := (SELECT auth.uid());
+  v_role TEXT := COALESCE((SELECT public.current_app_role()), 'anonymous');
+  v_email TEXT;
+  v_college UUID;
+  v_clean_meta JSONB := '{}'::jsonb;
+  v_recent_count INT;
 BEGIN
   IF p_action IS NULL OR char_length(trim(p_action)) < 2 THEN
     RAISE EXCEPTION 'Invalid audit action';
   END IF;
 
-  -- Restrict anonymous callers strictly to cross-tenant/auth security alerts
-  IF v_uid IS NULL AND p_action NOT IN ('SECURITY_CROSS_TENANT_LOGIN_ATTEMPT', 'AUTH_LOGIN_FAILED') THEN
-    RAISE EXCEPTION 'Unauthenticated audit logging restricted to security events';
+  IF p_severity NOT IN ('info', 'warning', 'critical') THEN
+    RAISE EXCEPTION 'Invalid audit severity';
+  END IF;
+
+  IF v_uid IS NULL THEN
+    IF trim(p_action) NOT IN ('SECURITY_CROSS_TENANT_LOGIN_ATTEMPT', 'AUTH_LOGIN_FAILED') THEN
+      RAISE EXCEPTION 'Unauthenticated audit logging restricted to security alerts';
+    END IF;
+
+    IF p_college_id IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM public.colleges c WHERE c.id = p_college_id) THEN
+        RAISE EXCEPTION 'Invalid college_id';
+      END IF;
+      v_college := p_college_id;
+    ELSE
+      v_college := NULL;
+    END IF;
+
+    IF p_metadata IS NOT NULL AND jsonb_typeof(p_metadata) = 'object' THEN
+      IF jsonb_typeof(p_metadata -> 'attempted_email') = 'string'
+         AND char_length(p_metadata ->> 'attempted_email') < 200 THEN
+        v_clean_meta := v_clean_meta || jsonb_build_object('attempted_email', p_metadata ->> 'attempted_email');
+      END IF;
+      IF jsonb_typeof(p_metadata -> 'slug') = 'string'
+         AND char_length(p_metadata ->> 'slug') < 200 THEN
+        v_clean_meta := v_clean_meta || jsonb_build_object('slug', p_metadata ->> 'slug');
+      END IF;
+    END IF;
+
+    v_email := v_clean_meta ->> 'attempted_email';
+
+    IF v_email IS NOT NULL THEN
+      SELECT count(*) INTO v_recent_count
+      FROM public.audit_logs
+      WHERE actor_user_id IS NULL
+        AND actor_email = v_email
+        AND created_at >= now() - interval '15 minutes';
+
+      IF v_recent_count >= 10 THEN
+        RAISE EXCEPTION 'Rate limit exceeded for anonymous audit events';
+      END IF;
+    END IF;
+  ELSE
+    v_college := (SELECT public.current_college_id());
+    v_email := (SELECT auth.jwt()) ->> 'email';
+    v_clean_meta := COALESCE(p_metadata, '{}'::jsonb);
   END IF;
 
   INSERT INTO public.audit_logs (
-    tenant_id,
-    actor_user_id,
-    actor_email,
-    actor_role,
-    action,
-    target_type,
-    target_id,
-    severity,
-    metadata
+    college_id, actor_user_id, actor_email, actor_role,
+    action, target_type, target_id, severity, metadata
   ) VALUES (
-    v_tenant,
-    v_uid,
-    v_email,
-    v_role,
-    trim(p_action),
-    p_target_type,
-    p_target_id,
-    p_severity,
-    COALESCE(p_metadata, '{}'::jsonb)
+    v_college, v_uid, v_email, v_role,
+    trim(p_action), p_target_type, p_target_id, p_severity, v_clean_meta
   )
   RETURNING id INTO v_id;
 
@@ -221,9 +299,9 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.log_audit_event(TEXT, TEXT, TEXT, public.audit_severity, JSONB, UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.log_audit_event(TEXT, TEXT, TEXT, TEXT, JSONB, UUID) TO anon, authenticated;
 
--- 5. Supabase Storage Buckets & Tenant-Scoped RLS
+-- 6. Supabase Storage Buckets & College-Scoped RLS
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES
   (
@@ -242,64 +320,55 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- Storage RLS for campus-assets (public branding logos/maps; writes only by college_admin inside {tenant_id}/)
 CREATE POLICY campus_assets_public_read
-  ON storage.objects FOR SELECT
-  TO public
+  ON storage.objects FOR SELECT TO public
   USING (bucket_id = 'campus-assets');
 
 CREATE POLICY campus_assets_admin_insert
-  ON storage.objects FOR INSERT
-  TO authenticated
+  ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'campus-assets'
-    AND public.is_college_admin()
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND (SELECT public.is_college_admin())
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );
 
 CREATE POLICY campus_assets_admin_update
-  ON storage.objects FOR UPDATE
-  TO authenticated
+  ON storage.objects FOR UPDATE TO authenticated
   USING (
     bucket_id = 'campus-assets'
-    AND public.is_college_admin()
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND (SELECT public.is_college_admin())
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );
 
 CREATE POLICY campus_assets_admin_delete
-  ON storage.objects FOR DELETE
-  TO authenticated
+  ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'campus-assets'
-    AND public.is_college_admin()
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND (SELECT public.is_college_admin())
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );
 
--- Storage RLS for campus-content (private bucket; read scoped to active tenant members; write scoped to admin + faculty)
-CREATE POLICY campus_content_tenant_read
-  ON storage.objects FOR SELECT
-  TO authenticated
+CREATE POLICY campus_content_college_read
+  ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'campus-content'
-    AND public.is_active_tenant()
-    AND NOT public.is_super_admin()
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND (SELECT public.is_active_college())
+    AND NOT (SELECT public.is_super_admin())
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );
 
 CREATE POLICY campus_content_staff_insert
-  ON storage.objects FOR INSERT
-  TO authenticated
+  ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'campus-content'
-    AND (public.is_college_admin() OR public.is_faculty())
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND ((SELECT public.is_college_admin()) OR (SELECT public.is_faculty()))
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );
 
 CREATE POLICY campus_content_staff_delete
-  ON storage.objects FOR DELETE
-  TO authenticated
+  ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'campus-content'
-    AND (public.is_college_admin() OR (public.is_faculty() AND owner = auth.uid()))
-    AND (storage.foldername(name))[1] = public.current_tenant_id()::text
+    AND ((SELECT public.is_college_admin()) OR ((SELECT public.is_faculty()) AND owner = (SELECT auth.uid())))
+    AND (storage.foldername(name))[1] = (SELECT public.current_college_id())::text
   );

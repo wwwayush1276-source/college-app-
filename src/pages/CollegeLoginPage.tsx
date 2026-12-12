@@ -7,8 +7,6 @@ import {
   Lock,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
@@ -16,31 +14,6 @@ import { BrandMark } from '../components/BrandMark';
 import { supabase } from '../lib/supabase';
 import { LAYOUT_PRESETS } from '../theme/presets';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
-
-interface DemoAccount {
-  label: string;
-  role: string;
-  email: string;
-  password: string;
-}
-
-const DEMO_ACCOUNTS_BY_SLUG: Record<string, DemoAccount[]> = {
-  'aether-tech': [
-    { label: 'Demo Student', role: 'Rohan Mehta (AIT-2026-00001)', email: 'student@aether.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Faculty', role: 'Prof. Elena Rostova', email: 'faculty@aether.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Admin', role: 'Dr. Marcus Chen', email: 'admin@aether.edu', password: 'CampusOS2026!' },
-  ],
-  'st-aurelius': [
-    { label: 'Demo Student', role: 'Clara Montgomery (SAL-2026-00001)', email: 'student@aurelius.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Faculty', role: 'Prof. Julian Sterling', email: 'faculty@aurelius.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Admin', role: 'Dean Eleanor Whitmore', email: 'admin@aurelius.edu', password: 'CampusOS2026!' },
-  ],
-  'nordic-design': [
-    { label: 'Demo Student', role: 'Soren Lindholm (NDU-2026-00001)', email: 'student@nordic.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Faculty', role: 'Prof. Henrik Solberg', email: 'faculty@nordic.edu', password: 'CampusOS2026!' },
-    { label: 'Demo Admin', role: 'Freja Lindqvist', email: 'admin@nordic.edu', password: 'CampusOS2026!' },
-  ],
-};
 
 function roleTargetPath(role: string | null | undefined): string {
   if (role === 'student') return 'student';
@@ -73,7 +46,6 @@ export const CollegeLoginPage: React.FC = () => {
 
   const isCPrefix = location.pathname.startsWith('/c/');
   const makeBase = (slug: string) => (isCPrefix ? `/c/${slug}` : `/${slug}`);
-  const demoAccounts = DEMO_ACCOUNTS_BY_SLUG[tenant.slug] ?? [];
   const presetCfg = LAYOUT_PRESETS[tenant.layout_preset];
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -88,20 +60,6 @@ export const CollegeLoginPage: React.FC = () => {
       return;
     }
 
-    navigate(`${makeBase(tenant.slug)}/${roleTargetPath(role)}`);
-  };
-
-  const quickLogin = async (acct: DemoAccount) => {
-    setEmail(acct.email);
-    setPassword(acct.password);
-    setSubmitting(true);
-    setErrorMsg(null);
-    const { error, role } = await signInToCollege(acct.email, acct.password, tenant);
-    setSubmitting(false);
-    if (error) {
-      setErrorMsg(error);
-      return;
-    }
     navigate(`${makeBase(tenant.slug)}/${roleTargetPath(role)}`);
   };
 
@@ -182,34 +140,6 @@ export const CollegeLoginPage: React.FC = () => {
           {submitting ? 'Verifying Tenant & Role…' : 'Sign In'}
         </button>
       </form>
-
-      {demoAccounts.length > 0 && (
-        <div className="pt-4 border-t cos-border space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold cos-text-muted">
-            <Sparkles className="h-3.5 w-3.5 cos-primary-text" />
-            Judge Demo Personas (Real Auth Sessions)
-          </div>
-          <div className="grid gap-2">
-            {demoAccounts.map((acct) => (
-              <button
-                key={acct.email}
-                type="button"
-                disabled={submitting}
-                onClick={() => quickLogin(acct)}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted hover:opacity-90 text-left transition cursor-pointer"
-              >
-                <div>
-                  <div className="text-xs font-bold">{acct.label}</div>
-                  <div className="text-[11px] cos-text-muted">{acct.role}</div>
-                </div>
-                <div className="inline-flex items-center gap-1 text-[11px] font-mono-code cos-primary-text">
-                  <UserCheck className="h-3.5 w-3.5" /> Sign in
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 
@@ -308,7 +238,7 @@ export const CollegeLoginPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setEmail(otherCollegeDemoEmail);
-                setPassword('CampusOS2026!');
+                setPassword('');
               }}
               className="font-semibold cos-warning-text hover:underline cursor-pointer"
             >
@@ -376,7 +306,7 @@ export const CollegeLoginPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setEmail(otherCollegeDemoEmail);
-                setPassword('CampusOS2026!');
+                setPassword('');
               }}
               className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border cos-border cos-surface hover:opacity-90 transition cursor-pointer"
             >
