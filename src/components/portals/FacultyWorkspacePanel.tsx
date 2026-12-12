@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, CheckSquare, Megaphone, Save } from 'lucide-react';
+import { Check, CheckSquare, ChevronLeft, ChevronRight, Megaphone, Save } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { NoticeEventFormSchema } from '../../lib/schemas';
 import { supabase } from '../../lib/supabase';
@@ -26,6 +26,8 @@ export const FacultyWorkspacePanel: React.FC<{
   const [branchFilter, setBranchFilter] = useState('');
   const [semesterFilter, setSemesterFilter] = useState('');
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterTotalCount, setRosterTotalCount] = useState(0);
   const [roster, setRoster] = useState<FacultyStudentRow[]>([]);
   const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({});
   const [savingAtt, setSavingAtt] = useState(false);
@@ -49,65 +51,86 @@ export const FacultyWorkspacePanel: React.FC<{
       .select('*')
       .eq('faculty_id', user.id)
       .order('code')
+      .range(0, 99)
       .then(({ data }) => {
         const list = (data as CourseRecord[]) ?? [];
         setCourses(list);
-        if (list.length > 0 && !selectedCourseId) {
-          setSelectedCourseId(list[0].id);
-        }
+        setSelectedCourseId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? ''));
       });
-  }, [user, selectedCourseId]);
+  }, [user]);
+
+  const ROSTER_PAGE_SIZE = 25;
 
   const loadRoster = useCallback(async () => {
     if (!selectedCourseId) {
       setRoster([]);
+      setRosterTotalCount(0);
       return;
     }
 
-    const [{ data: enr }, { data: existing }] = await Promise.all([
-      supabase
-        .from('enrollments')
-        .select('student_id, students(roll_number, full_name, branch, semester)')
-        .eq('course_id', selectedCourseId)
-        .range(0, 24),
-      supabase
-        .from('attendance_logs')
-        .select('student_id, status')
-        .eq('course_id', selectedCourseId)
-        .eq('session_date', sessionDate),
-    ]);
+    const from = (rosterPage - 1) * ROSTER_PAGE_SIZE;
+    const to = from + ROSTER_PAGE_SIZE - 1;
+    const useInnerJoin = Boolean(branchFilter || semesterFilter);
 
-    const rows: FacultyStudentRow[] = (enr ?? [])
-      .map((r: Record<string, unknown>) => {
-        const s = r.students as {
-          roll_number?: string;
-          full_name?: string;
-          branch?: string;
-          semester?: number;
-        } | null;
-        return {
-          student_id: String(r.student_id),
-          roll_number: s?.roll_number ?? '',
-          full_name: s?.full_name ?? '',
-          branch: s?.branch ?? '',
-          semester: Number(s?.semester ?? 1),
-        };
-      })
-      .filter((r) => {
-        if (branchFilter && r.branch !== branchFilter) return false;
-        if (semesterFilter && r.semester !== Number(semesterFilter)) return false;
-        return true;
-      });
+    let enrQuery = supabase
+      .from('enrollments')
+      .select(
+        useInnerJoin
+          ? 'student_id, students!inner(roll_number, full_name, branch, semester)'
+          : 'student_id, students(roll_number, full_name, branch, semester)',
+        { count: 'exact' }
+      )
+      .eq('course_id', selectedCourseId)
+      .order('student_id')
+      .range(from, to);
+
+    if (branchFilter) enrQuery = enrQuery.eq('students.branch', branchFilter);
+    if (semesterFilter) enrQuery = enrQuery.eq('students.semester', Number(semesterFilter));
+
+    const { data: enr, count, error: enrErr } = await enrQuery;
+    if (enrErr) {
+      setAttMsg({ type: 'err', text: enrErr.message });
+      return;
+    }
+
+    const rows: FacultyStudentRow[] = (enr ?? []).map((r: Record<string, unknown>) => {
+      const s = r.students as {
+        roll_number?: string;
+        full_name?: string;
+        branch?: string;
+        semester?: number;
+      } | null;
+      return {
+        student_id: String(r.student_id),
+        roll_number: s?.roll_number ?? '',
+        full_name: s?.full_name ?? '',
+        branch: s?.branch ?? '',
+        semester: Number(s?.semester ?? 1),
+      };
+    });
 
     setRoster(rows);
+    setRosterTotalCount(count ?? 0);
 
     const init: Record<string, AttendanceStatus> = {};
     rows.forEach((r) => (init[r.student_id] = 'present'));
-    (existing ?? []).forEach((rec: { student_id: string; status: AttendanceStatus }) => {
-      init[rec.student_id] = rec.status;
-    });
+
+    if (rows.length > 0) {
+      const { data: existing } = await supabase
+        .from('attendance_logs')
+        .select('student_id, status')
+        .eq('course_id', selectedCourseId)
+        .eq('session_date', sessionDate)
+        .in(
+          'student_id',
+          rows.map((r) => r.student_id)
+        );
+      (existing ?? []).forEach((rec: { student_id: string; status: AttendanceStatus }) => {
+        init[rec.student_id] = rec.status;
+      });
+    }
     setMarks(init);
-  }, [selectedCourseId, sessionDate, branchFilter, semesterFilter]);
+  }, [selectedCourseId, sessionDate, branchFilter, semesterFilter, rosterPage]);
 
   useEffect(() => {
     loadRoster();
@@ -229,7 +252,10 @@ export const FacultyWorkspacePanel: React.FC<{
         <div className="grid sm:grid-cols-4 gap-2.5">
           <select
             value={selectedCourseId}
-            onChange={(e) => setSelectedCourseId(e.target.value)}
+            onChange={(e) => {
+              setRosterPage(1);
+              setSelectedCourseId(e.target.value);
+            }}
             className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
             aria-label="Select Subject"
           >
@@ -241,7 +267,10 @@ export const FacultyWorkspacePanel: React.FC<{
           </select>
           <select
             value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
+            onChange={(e) => {
+              setRosterPage(1);
+              setBranchFilter(e.target.value);
+            }}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
             aria-label="Filter Branch"
           >
@@ -254,7 +283,10 @@ export const FacultyWorkspacePanel: React.FC<{
           </select>
           <select
             value={semesterFilter}
-            onChange={(e) => setSemesterFilter(e.target.value)}
+            onChange={(e) => {
+              setRosterPage(1);
+              setSemesterFilter(e.target.value);
+            }}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
             aria-label="Filter Semester"
           >
@@ -321,6 +353,30 @@ export const FacultyWorkspacePanel: React.FC<{
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="cos-text-muted">
+            Page <strong>{rosterPage}</strong> of <strong>{Math.max(1, Math.ceil(rosterTotalCount / ROSTER_PAGE_SIZE))}</strong> ({rosterTotalCount.toLocaleString()} enrolled)
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={rosterPage <= 1}
+              onClick={() => setRosterPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </button>
+            <button
+              type="button"
+              disabled={rosterPage >= Math.max(1, Math.ceil(rosterTotalCount / ROSTER_PAGE_SIZE))}
+              onClick={() => setRosterPage((p) => p + 1)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">

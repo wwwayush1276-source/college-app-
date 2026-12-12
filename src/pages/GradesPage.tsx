@@ -27,6 +27,7 @@ export const GradesPage: React.FC = () => {
   const [grades, setGrades] = useState<GradeRow[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [overallGpa, setOverallGpa] = useState<string>('—');
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [enrolledStudents, setEnrolledStudents] = useState<Array<{ id: string; full_name: string; roll_number: string }>>([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -35,32 +36,66 @@ export const GradesPage: React.FC = () => {
   const [score, setScore] = useState(90);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadGrades = useCallback(async () => {
     if (!tenant || !user) return;
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    const { data: gData, count } = await supabase
+    const { data: gData, count, error } = await supabase
       .from('grades')
       .select('*, courses(code, title, credits), students(roll_number, full_name)', { count: 'exact' })
       .order('graded_at', { ascending: false })
       .range(from, to);
 
-    setGrades((gData as unknown as GradeRow[]) ?? []);
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
+
+    const pageRows = (gData as unknown as GradeRow[]) ?? [];
+    setGrades(pageRows);
     setTotalCount(count ?? 0);
 
-    if (role !== 'student') {
-      let q = supabase.from('courses').select('*').order('code');
-      if (role === 'faculty') q = q.eq('faculty_id', user.id);
-      const { data: cData } = await q;
-      const list = (cData as CourseRecord[]) ?? [];
-      setCourses(list);
-      if (list.length > 0 && !selectedCourseId) setSelectedCourseId(list[0].id);
+    if (role === 'student') {
+      const { data: gpaRows } = await supabase
+        .from('grades')
+        .select('grade_points, courses(credits)')
+        .range(0, 199);
+      const valid = (gpaRows ?? []) as unknown as Array<{ grade_points: number; courses?: { credits?: number } | null }>;
+      if (valid.length === 0) {
+        setOverallGpa('—');
+      } else {
+        let weighted = 0;
+        let totalCredits = 0;
+        for (const r of valid) {
+          const credits = Number(r.courses?.credits ?? 1);
+          weighted += Number(r.grade_points) * credits;
+          totalCredits += credits;
+        }
+        setOverallGpa(totalCredits > 0 ? (weighted / totalCredits).toFixed(2) : '—');
+      }
+    } else if (pageRows.length > 0) {
+      setOverallGpa(
+        (pageRows.reduce((acc, g) => acc + Number(g.grade_points), 0) / pageRows.length).toFixed(2)
+      );
+    } else {
+      setOverallGpa('—');
     }
-  }, [tenant, role, user, selectedCourseId]);
+  }, [tenant, role, user, page]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData, page]);
+    loadGrades();
+  }, [loadGrades]);
+
+  useEffect(() => {
+    if (!tenant || !user || role === 'student') return;
+    let q = supabase.from('courses').select('*').order('code').range(0, 99);
+    if (role === 'faculty') q = q.eq('faculty_id', user.id);
+    q.then(({ data: cData }) => {
+      const list = (cData as CourseRecord[]) ?? [];
+      setCourses(list);
+      setSelectedCourseId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? ''));
+    });
+  }, [tenant, role, user]);
 
   useEffect(() => {
     if (role === 'student' || !selectedCourseId) return;
@@ -68,12 +103,13 @@ export const GradesPage: React.FC = () => {
       .from('enrollments')
       .select('student_id, students(id, full_name, roll_number)')
       .eq('course_id', selectedCourseId)
+      .range(0, 99)
       .then(({ data }) => {
         const list = (data ?? [])
           .map((d: Record<string, unknown>) => d.students as { id: string; full_name: string; roll_number: string } | null)
           .filter(Boolean) as Array<{ id: string; full_name: string; roll_number: string }>;
         setEnrolledStudents(list);
-        if (list.length > 0) setStudentId(list[0].id);
+        setStudentId(list[0]?.id ?? '');
       });
   }, [role, selectedCourseId]);
 
@@ -123,13 +159,10 @@ export const GradesPage: React.FC = () => {
       metadata: { course_id: parsed.data.course_id, letter_grade: letter, score: parsed.data.score },
       tenantId: tenant.id,
     });
-    loadData();
+    loadGrades();
   };
 
-  const gpa =
-    grades.length > 0
-      ? (grades.reduce((acc, g) => acc + Number(g.grade_points), 0) / grades.length).toFixed(2)
-      : '—';
+  const gpa = overallGpa;
 
   return (
     <div className="space-y-6">

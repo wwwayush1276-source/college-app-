@@ -139,11 +139,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Strict Cross-Tenant Login Guard
       if (userRole === 'super_admin' || !userCollegeId || userCollegeId !== expectedTenant.id) {
-        await supabase.auth.signOut();
-        setSession(null);
-        setUser(null);
-        setProfile(null);
-
         await logAuditEvent({
           action: 'SECURITY_CROSS_TENANT_LOGIN_ATTEMPT',
           targetType: 'college',
@@ -157,6 +152,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           tenantId: expectedTenant.id,
         });
+
+        await supabase.auth.signOut();
+        setSession(null);
+        setUser(null);
+        setProfile(null);
 
         return { error: 'Account not registered with this institution.' };
       }
@@ -195,7 +195,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ((appMeta.college_id ?? appMeta.tenant_id) as string | null | undefined) ?? null;
 
       if (userRole !== 'super_admin' || userCollegeId !== null) {
-        await supabase.auth.signOut();
         await logAuditEvent({
           action: 'SECURITY_CROSS_TENANT_LOGIN_ATTEMPT',
           targetType: 'platform_admin',
@@ -203,6 +202,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           metadata: { attempted_email: email.trim().toLowerCase(), actual_role: userRole },
           tenantId: userCollegeId,
         });
+        await supabase.auth.signOut();
+        setSession(null);
+        setUser(null);
+        setProfile(null);
         return { error: 'Platform Super Admin privileges required.' };
       }
 

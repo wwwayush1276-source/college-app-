@@ -13,9 +13,11 @@ export const AuditLogsPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setErrMsg(null);
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
@@ -29,10 +31,14 @@ export const AuditLogsPage: React.FC = () => {
       q = q.eq('severity', severity);
     }
 
-    const { data, count } = await q;
+    const { data, count, error } = await q;
+    setLoading(false);
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
     setLogs((data as AuditLogEntry[]) ?? []);
     setTotalCount(count ?? 0);
-    setLoading(false);
   }, [severity, page]);
 
   useEffect(() => {
@@ -80,6 +86,10 @@ export const AuditLogsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {errMsg && (
+        <div className="p-3 rounded-xl border cos-alert-danger text-xs">{errMsg}</div>
+      )}
 
       <div className="cos-card overflow-hidden">
         <div className="overflow-x-auto">

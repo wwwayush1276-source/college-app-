@@ -46,7 +46,7 @@ interface CollegeRequestRow {
 const PAGE_SIZE = 25;
 
 export const SuperAdminDashboard: React.FC = () => {
-  const { profile, signOut, logAuditEvent } = useAuth();
+  const { profile, signOut } = useAuth();
   const navigate = useNavigate();
 
   const [tenants, setTenants] = useState<TenantBranding[]>([]);
@@ -146,23 +146,18 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const executeDeleteCollege = async () => {
     if (!confirmDeleteCollege) return;
+    setFormErr(null);
     setDeletingCollege(true);
-    const { error } = await supabase.from('colleges').delete().eq('id', confirmDeleteCollege.id);
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'delete_college', target_tenant_id: confirmDeleteCollege.id },
+    });
     setDeletingCollege(false);
-    if (error) {
-      setFormErr(error.message);
+    if (error || data?.error) {
+      setFormErr(await extractEdgeFnError(data, error, 'Failed to delete college'));
       setConfirmDeleteCollege(null);
       return;
     }
 
-    await logAuditEvent({
-      action: 'TENANT_DELETED',
-      targetType: 'college',
-      targetId: confirmDeleteCollege.id,
-      severity: 'critical',
-      metadata: { slug: confirmDeleteCollege.slug, name: confirmDeleteCollege.name },
-      tenantId: null,
-    });
     setConfirmDeleteCollege(null);
     await loadData();
   };

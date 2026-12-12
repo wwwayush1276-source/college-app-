@@ -14,6 +14,7 @@ export const FeesPage: React.FC = () => {
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [studentQuery, setStudentQuery] = useState('');
   const [studentHits, setStudentHits] = useState<StudentRecord[]>([]);
@@ -26,11 +27,16 @@ export const FeesPage: React.FC = () => {
   const loadInvoices = useCallback(async () => {
     const from = (page - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
-    const { data, count } = await supabase
+    const { data, count, error } = await supabase
       .from('fee_invoices')
       .select('*, students(full_name, roll_number)', { count: 'exact' })
       .order('due_date', { ascending: false })
       .range(from, to);
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
+    setErrMsg(null);
     setInvoices((data as unknown as FeeInvoice[]) ?? []);
     setTotalCount(count ?? 0);
   }, [page]);
@@ -45,22 +51,27 @@ export const FeesPage: React.FC = () => {
       return;
     }
     const t = setTimeout(async () => {
-      const { data } = await supabase.rpc('search_students_paginated', {
+      const { data, error } = await supabase.rpc('search_students_paginated', {
         p_search: studentQuery.trim(),
         p_page: 1,
         p_page_size: 6,
         p_max_attendance_pct: null,
       });
+      if (error) {
+        setErrMsg(error.message);
+        return;
+      }
       const items = (data?.items as StudentRecord[]) ?? [];
       setStudentHits(items);
-      if (items.length > 0 && !selectedStudentId) setSelectedStudentId(items[0].id);
+      setSelectedStudentId((prev) => (items.some((s) => s.id === prev) ? prev : items[0]?.id ?? ''));
     }, 200);
     return () => clearTimeout(t);
-  }, [role, studentQuery, selectedStudentId]);
+  }, [role, studentQuery]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenant || !selectedStudentId) return;
+    setErrMsg(null);
     const { error } = await supabase.from('fee_invoices').insert({
       college_id: tenant.id,
       student_id: selectedStudentId,
@@ -71,21 +82,24 @@ export const FeesPage: React.FC = () => {
       due_date: dueDate,
       status: 'pending',
     });
-    if (!error) {
-      await logAuditEvent({
-        action: 'FEE_INVOICE_CREATED',
-        targetType: 'fee_invoice',
-        targetId: selectedStudentId,
-        metadata: { amount_dollars: amountDollars, term },
-        tenantId: tenant.id,
-      });
-      setShowCreate(false);
-      loadInvoices();
+    if (error) {
+      setErrMsg(error.message);
+      return;
     }
+    await logAuditEvent({
+      action: 'FEE_INVOICE_CREATED',
+      targetType: 'fee_invoice',
+      targetId: selectedStudentId,
+      metadata: { amount_dollars: amountDollars, term },
+      tenantId: tenant.id,
+    });
+    setShowCreate(false);
+    loadInvoices();
   };
 
   const markPaid = async (inv: FeeInvoice) => {
     if (!tenant) return;
+    setErrMsg(null);
     const { error } = await supabase
       .from('fee_invoices')
       .update({
@@ -95,15 +109,17 @@ export const FeesPage: React.FC = () => {
       })
       .eq('id', inv.id);
 
-    if (!error) {
-      await logAuditEvent({
-        action: 'FEE_MARKED_PAID',
-        targetType: 'fee_invoice',
-        targetId: inv.id,
-        tenantId: tenant.id,
-      });
-      loadInvoices();
+    if (error) {
+      setErrMsg(error.message);
+      return;
     }
+    await logAuditEvent({
+      action: 'FEE_MARKED_PAID',
+      targetType: 'fee_invoice',
+      targetId: inv.id,
+      tenantId: tenant.id,
+    });
+    loadInvoices();
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -131,6 +147,10 @@ export const FeesPage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {errMsg && (
+        <div className="p-3 rounded-xl border cos-alert-danger text-xs">{errMsg}</div>
+      )}
 
       {showCreate && role === 'college_admin' && (
         <form onSubmit={handleCreate} className="cos-card p-5 space-y-3">

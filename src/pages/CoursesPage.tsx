@@ -39,17 +39,25 @@ export const CoursesPage: React.FC = () => {
     let q = supabase
       .from('courses')
       .select('*, faculty:profiles!courses_faculty_id_fkey(full_name, email)')
-      .order('code', { ascending: true });
+      .order('code', { ascending: true })
+      .range(0, 99);
 
     if (role === 'faculty' && user) {
       q = q.eq('faculty_id', user.id);
     }
 
-    const [{ data: cData }, { data: fData }] = await Promise.all([
+    const [{ data: cData, error: cErr }, { data: fData, error: fErr }] = await Promise.all([
       q,
-      supabase.from('profiles').select('*').eq('role', 'faculty'),
+      supabase.from('profiles').select('*').eq('role', 'faculty').range(0, 99),
     ]);
 
+    if (cErr || fErr) {
+      setErrMsg(cErr?.message ?? fErr?.message ?? 'Failed to load courses');
+      setLoading(false);
+      return;
+    }
+
+    setErrMsg(null);
     setCourses((cData as CourseRecord[]) ?? []);
     setFacultyList((fData as UserProfile[]) ?? []);
     setLoading(false);

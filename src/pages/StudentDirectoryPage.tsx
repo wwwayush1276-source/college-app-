@@ -100,13 +100,14 @@ export const StudentDirectoryPage: React.FC = () => {
 
   // 300ms debounced search
   useEffect(() => {
+    if (searchInput === debouncedSearch) return;
     const t = setTimeout(() => {
       setPage(1);
       setUseCursorNext(false);
       setDebouncedSearch(searchInput);
     }, 300);
     return () => clearTimeout(t);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   useEffect(() => {
     supabase.rpc('get_college_student_facets').then(({ data }) => {

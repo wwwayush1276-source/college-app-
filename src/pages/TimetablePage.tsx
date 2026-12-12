@@ -21,6 +21,7 @@ export const TimetablePage: React.FC = () => {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [showAdd, setShowAdd] = useState(false);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     course_id: '',
@@ -33,21 +34,27 @@ export const TimetablePage: React.FC = () => {
 
   const load = useCallback(async () => {
     if (!tenant) return;
-    const [{ data: sData }, { data: cData }] = await Promise.all([
+    const [{ data: sData, error: sErr }, { data: cData, error: cErr }] = await Promise.all([
       supabase
         .from('timetable_slots')
         .select('*, courses(code, title, branch)')
         .order('day_of_week')
-        .order('start_time'),
-      supabase.from('courses').select('*').order('code'),
+        .order('start_time')
+        .range(0, 199),
+      supabase.from('courses').select('*').order('code').range(0, 99),
     ]);
+    if (sErr || cErr) {
+      setErrMsg(sErr?.message ?? cErr?.message ?? 'Failed to load timetable');
+      return;
+    }
+    setErrMsg(null);
     setSlots((sData as unknown as TimetableSlot[]) ?? []);
     const cList = (cData as CourseRecord[]) ?? [];
     setCourses(cList);
-    if (cList.length > 0 && !form.course_id) {
-      setForm((prev) => ({ ...prev, course_id: cList[0].id }));
+    if (cList.length > 0) {
+      setForm((prev) => (prev.course_id ? prev : { ...prev, course_id: cList[0].id }));
     }
-  }, [tenant, form.course_id]);
+  }, [tenant]);
 
   useEffect(() => {
     load();
@@ -56,18 +63,26 @@ export const TimetablePage: React.FC = () => {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenant || !form.course_id) return;
+    setErrMsg(null);
     const { error } = await supabase.from('timetable_slots').insert({
       college_id: tenant.id,
       ...form,
     });
-    if (!error) {
-      setShowAdd(false);
-      load();
+    if (error) {
+      setErrMsg(error.message);
+      return;
     }
+    setShowAdd(false);
+    load();
   };
 
   const handleDelete = async (id: string) => {
-    await supabase.from('timetable_slots').delete().eq('id', id);
+    setErrMsg(null);
+    const { error } = await supabase.from('timetable_slots').delete().eq('id', id);
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
     load();
   };
 
@@ -90,6 +105,10 @@ export const TimetablePage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {errMsg && (
+        <div className="p-3 rounded-xl border cos-alert-danger text-xs">{errMsg}</div>
+      )}
 
       {showAdd && role === 'college_admin' && (
         <form onSubmit={handleAdd} className="cos-card p-5 grid sm:grid-cols-6 gap-3 items-end">

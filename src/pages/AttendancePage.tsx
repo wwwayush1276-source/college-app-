@@ -29,42 +29,58 @@ export const AttendancePage: React.FC = () => {
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().slice(0, 10));
   const [roster, setRoster] = useState<RosterRow[]>([]);
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterTotalCount, setRosterTotalCount] = useState(0);
   const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({});
   const [studentRecords, setStudentRecords] = useState<StudentAttRow[]>([]);
   const [studentPct, setStudentPct] = useState<number | null>(null);
+  const [exactAttendedCount, setExactAttendedCount] = useState<number | null>(null);
+  const [exactHeldCount, setExactHeldCount] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  const loadCourses = useCallback(async () => {
-    if (!tenant || !user) return;
-    if (role === 'student') {
-      const from = (page - 1) * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-      const [{ data, count }, { data: stuData }] = await Promise.all([
-        supabase
-          .from('attendance_logs')
-          .select('id, session_date, status, courses(code, title)', { count: 'exact' })
-          .order('session_date', { ascending: false })
-          .range(from, to),
-        supabase.from('students').select('attendance_pct').eq('user_id', user.id).maybeSingle(),
-      ]);
-      setStudentRecords((data as unknown as StudentAttRow[]) ?? []);
-      setTotalCount(count ?? 0);
-      setStudentPct(stuData?.attendance_pct ?? null);
-      return;
-    }
+  const loadStudentAttendance = useCallback(async () => {
+    if (!tenant || !user || role !== 'student') return;
+    const from = (page - 1) * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    const [{ data, count }, { data: stuData }, { count: attendedCnt }, { count: heldCnt }] = await Promise.all([
+      supabase
+        .from('attendance_logs')
+        .select('id, session_date, status, courses(code, title)', { count: 'exact' })
+        .order('session_date', { ascending: false })
+        .range(from, to),
+      supabase.from('students').select('attendance_pct').eq('user_id', user.id).maybeSingle(),
+      supabase
+        .from('attendance_logs')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['present', 'late']),
+      supabase
+        .from('attendance_logs')
+        .select('id', { count: 'exact', head: true })
+        .neq('status', 'excused'),
+    ]);
+    setStudentRecords((data as unknown as StudentAttRow[]) ?? []);
+    setTotalCount(count ?? 0);
+    setStudentPct(stuData?.attendance_pct ?? null);
+    setExactAttendedCount(attendedCnt ?? null);
+    setExactHeldCount(heldCnt ?? null);
+  }, [tenant, role, user, page]);
 
-    let q = supabase.from('courses').select('*').order('code');
+  useEffect(() => {
+    loadStudentAttendance();
+  }, [loadStudentAttendance]);
+
+  const loadCourses = useCallback(async () => {
+    if (!tenant || !user || role === 'student') return;
+    let q = supabase.from('courses').select('*').order('code').range(0, 99);
     if (role === 'faculty') q = q.eq('faculty_id', user.id);
     const { data } = await q;
     const list = (data as CourseRecord[]) ?? [];
     setCourses(list);
-    if (list.length > 0 && !selectedCourseId) {
-      setSelectedCourseId(list[0].id);
-    }
-  }, [tenant, role, user, selectedCourseId, page]);
+    setSelectedCourseId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? ''));
+  }, [tenant, role, user]);
 
   useEffect(() => {
     loadCourses();
@@ -73,17 +89,14 @@ export const AttendancePage: React.FC = () => {
   useEffect(() => {
     if (role === 'student' || !selectedCourseId) return;
     const loadRosterAndMarks = async () => {
-      const [{ data: enr }, { data: existing }] = await Promise.all([
-        supabase
-          .from('enrollments')
-          .select('student_id, students(roll_number, full_name)')
-          .eq('course_id', selectedCourseId),
-        supabase
-          .from('attendance_logs')
-          .select('student_id, status')
-          .eq('course_id', selectedCourseId)
-          .eq('session_date', sessionDate),
-      ]);
+      const from = (rosterPage - 1) * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+      const { data: enr, count } = await supabase
+        .from('enrollments')
+        .select('student_id, students(roll_number, full_name)', { count: 'exact' })
+        .eq('course_id', selectedCourseId)
+        .order('student_id')
+        .range(from, to);
 
       const rows: RosterRow[] = (enr ?? []).map((r: Record<string, unknown>) => {
         const stu = r.students as { roll_number?: string; full_name?: string } | null;
@@ -94,16 +107,29 @@ export const AttendancePage: React.FC = () => {
         };
       });
       setRoster(rows);
+      setRosterTotalCount(count ?? 0);
 
       const initialMarks: Record<string, AttendanceStatus> = {};
       rows.forEach((r) => (initialMarks[r.student_id] = 'present'));
-      (existing ?? []).forEach((rec: { student_id: string; status: AttendanceStatus }) => {
-        initialMarks[rec.student_id] = rec.status;
-      });
+
+      if (rows.length > 0) {
+        const { data: existing } = await supabase
+          .from('attendance_logs')
+          .select('student_id, status')
+          .eq('course_id', selectedCourseId)
+          .eq('session_date', sessionDate)
+          .in(
+            'student_id',
+            rows.map((r) => r.student_id)
+          );
+        (existing ?? []).forEach((rec: { student_id: string; status: AttendanceStatus }) => {
+          initialMarks[rec.student_id] = rec.status;
+        });
+      }
       setMarks(initialMarks);
     };
     loadRosterAndMarks();
-  }, [role, selectedCourseId, sessionDate]);
+  }, [role, selectedCourseId, sessionDate, rosterPage]);
 
   const handleSaveAttendance = async () => {
     if (!tenant || !user || !selectedCourseId || roster.length === 0) return;
@@ -140,8 +166,16 @@ export const AttendancePage: React.FC = () => {
   };
 
   if (role === 'student') {
-    const presentCount = studentRecords.filter((r) => r.status === 'present' || r.status === 'late').length;
-    const logRate = studentRecords.length ? Math.round((presentCount / studentRecords.length) * 100) : 100;
+    const heldRecords = studentRecords.filter((r) => r.status !== 'excused');
+    const presentRecords = heldRecords.filter((r) => r.status === 'present' || r.status === 'late');
+    const logRate =
+      exactHeldCount !== null && exactAttendedCount !== null
+        ? exactHeldCount > 0
+          ? Math.round((exactAttendedCount / exactHeldCount) * 100)
+          : 100
+        : heldRecords.length
+        ? Math.round((presentRecords.length / heldRecords.length) * 100)
+        : 100;
     const displayRate = studentPct !== null ? Number(studentPct).toFixed(1) : String(logRate);
 
     return (
@@ -237,7 +271,10 @@ export const AttendancePage: React.FC = () => {
           <select
             aria-label="Select course"
             value={selectedCourseId}
-            onChange={(e) => setSelectedCourseId(e.target.value)}
+            onChange={(e) => {
+              setRosterPage(1);
+              setSelectedCourseId(e.target.value);
+            }}
             className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
           >
             {courses.map((c) => (
@@ -308,6 +345,29 @@ export const AttendancePage: React.FC = () => {
             )}
           </tbody>
         </table>
+        <div className="px-4 py-3 border-t cos-border flex items-center justify-between text-xs">
+          <span className="cos-text-muted">
+            Page <strong>{rosterPage}</strong> of <strong>{Math.max(1, Math.ceil(rosterTotalCount / PAGE_SIZE))}</strong> ({rosterTotalCount.toLocaleString()} enrolled)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={rosterPage <= 1}
+              onClick={() => setRosterPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </button>
+            <button
+              type="button"
+              disabled={rosterPage >= Math.max(1, Math.ceil(rosterTotalCount / PAGE_SIZE))}
+              onClick={() => setRosterPage((p) => p + 1)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border cos-border disabled:opacity-40 cursor-pointer"
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

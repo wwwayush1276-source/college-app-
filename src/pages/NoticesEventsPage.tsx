@@ -41,14 +41,20 @@ export const NoticesEventsPage: React.FC = () => {
       .range(from, to);
     if (filterKind !== 'all') q = q.eq('kind', filterKind);
 
-    const [{ data: nData, count }, { data: cData }] = await Promise.all([
+    const [{ data: nData, count, error: nErr }, { data: cData, error: cErr }] = await Promise.all([
       q,
       supabase
         .from('important_contacts')
         .select('*')
         .order('is_emergency', { ascending: false })
-        .order('sort_order', { ascending: true }),
+        .order('sort_order', { ascending: true })
+        .range(0, 49),
     ]);
+    if (nErr || cErr) {
+      setErrMsg(nErr?.message ?? cErr?.message ?? 'Failed to load notices and contacts');
+      return;
+    }
+    setErrMsg(null);
     setItems((nData as NoticeEvent[]) ?? []);
     setTotalCount(count ?? 0);
     setContacts((cData as ImportantContact[]) ?? []);
@@ -99,7 +105,12 @@ export const NoticesEventsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    await supabase.from('notices').delete().eq('id', id);
+    setErrMsg(null);
+    const { error } = await supabase.from('notices').delete().eq('id', id);
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
     load();
   };
 
@@ -126,6 +137,10 @@ export const NoticesEventsPage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {errMsg && !showCreate && (
+        <div className="p-3 rounded-xl border cos-alert-danger text-xs">{errMsg}</div>
+      )}
 
       {showCreate && (
         <form onSubmit={handlePublish} className="cos-card p-5 space-y-4">

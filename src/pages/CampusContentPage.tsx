@@ -36,7 +36,12 @@ export const CampusContentPage: React.FC = () => {
       .range(from, to);
     if (categoryFilter !== 'all') q = q.eq('category', categoryFilter);
 
-    const { data, count } = await q;
+    const { data, count, error } = await q;
+    if (error) {
+      setErrMsg(error.message);
+      return;
+    }
+    setErrMsg(null);
     setItems((data as CampusContentItem[]) ?? []);
     setTotalCount(count ?? 0);
   }, [page, categoryFilter]);
@@ -83,6 +88,7 @@ export const CampusContentPage: React.FC = () => {
 
     setUploading(false);
     if (dbErr) {
+      await supabase.storage.from('campus-content').remove([storagePath]);
       setErrMsg(dbErr.message);
       return;
     }
@@ -113,8 +119,15 @@ export const CampusContentPage: React.FC = () => {
   };
 
   const handleDelete = async (item: CampusContentItem) => {
-    await supabase.storage.from('campus-content').remove([item.file_path]);
-    await supabase.from('campus_contents').delete().eq('id', item.id);
+    const { error: dbErr } = await supabase.from('campus_contents').delete().eq('id', item.id);
+    if (dbErr) {
+      setToast({ message: dbErr.message, tone: 'error' });
+      return;
+    }
+    const { error: storageErr } = await supabase.storage.from('campus-content').remove([item.file_path]);
+    if (storageErr) {
+      setToast({ message: `Record deleted, but storage cleanup failed: ${storageErr.message}`, tone: 'error' });
+    }
     load();
   };
 

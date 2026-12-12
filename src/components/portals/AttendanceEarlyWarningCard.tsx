@@ -64,6 +64,31 @@ function formatGuidance(row: AttendanceProjectionRow): string {
   return `You can miss up to ${row.can_miss}`;
 }
 
+type InflightResult = { payload?: NudgeResponse; errMsg?: string };
+const inflightNudgeMap = new Map<'en' | 'hi', Promise<InflightResult>>();
+
+async function invokeAttendanceNudge(lang: 'en' | 'hi'): Promise<InflightResult> {
+  const { data, error } = await supabase.functions.invoke('attendance-nudge', {
+    body: { language: lang },
+  });
+
+  if (error || data?.error) {
+    let msg = data?.error ?? error?.message ?? 'Unable to load attendance advice';
+    const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+    if (!data?.error && ctx && typeof ctx.json === 'function') {
+      try {
+        const parsed = await ctx.json();
+        if (parsed?.error) msg = parsed.error;
+      } catch {
+        // ignore parse error
+      }
+    }
+    return { errMsg: msg };
+  }
+
+  return { payload: data as NudgeResponse };
+}
+
 export const AttendanceEarlyWarningCard: React.FC = () => {
   const [rows, setRows] = useState<AttendanceProjectionRow[]>([]);
   const [loadingProj, setLoadingProj] = useState(true);
@@ -96,28 +121,24 @@ export const AttendanceEarlyWarningCard: React.FC = () => {
 
       setLoadingNudge(true);
       setNudgeErr(null);
-      const { data, error } = await supabase.functions.invoke('attendance-nudge', {
-        body: { language: lang },
-      });
+
+      let pending = !force ? inflightNudgeMap.get(lang) : undefined;
+      if (!pending) {
+        pending = invokeAttendanceNudge(lang).finally(() => {
+          inflightNudgeMap.delete(lang);
+        });
+        inflightNudgeMap.set(lang, pending);
+      }
+
+      const result = await pending;
       setLoadingNudge(false);
 
-      if (error || data?.error) {
-        let msg = data?.error ?? error?.message ?? 'Unable to load attendance advice';
-        const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
-        if (!data?.error && ctx && typeof ctx.json === 'function') {
-          try {
-            const parsed = await ctx.json();
-            if (parsed?.error) msg = parsed.error;
-          } catch {
-            // ignore parse error
-          }
-        }
-        setNudgeErr(msg);
+      if (result.errMsg || !result.payload) {
+        setNudgeErr(result.errMsg ?? 'Unable to load attendance advice');
         return;
       }
 
-      const payload = data as NudgeResponse;
-      setNudgeCache((prev) => ({ ...prev, [lang]: payload }));
+      setNudgeCache((prev) => ({ ...prev, [lang]: result.payload! }));
     },
     [nudgeCache]
   );

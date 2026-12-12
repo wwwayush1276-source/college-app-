@@ -56,6 +56,11 @@ const DeleteStudentSchema = z.object({
   student_id: z.string().uuid(),
 });
 
+const DeleteCollegeSchema = z.object({
+  action: z.literal('delete_college'),
+  target_tenant_id: z.string().uuid(),
+});
+
 const PRESET_PALETTES = {
   modern_dark: {
     primary: '#6366f1',
@@ -311,7 +316,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: userErr?.message ?? 'Failed to create College Admin user' }, 400);
       }
 
-      await auth.adminClient.from('profiles').insert({
+      const { error: profErr } = await auth.adminClient.from('profiles').insert({
         id: adminUser.user.id,
         college_id: college.id,
         role: 'college_admin',
@@ -319,6 +324,12 @@ Deno.serve(async (req) => {
         email: input.admin_email.toLowerCase(),
         department: 'Administration',
       });
+
+      if (profErr) {
+        await auth.adminClient.auth.admin.deleteUser(adminUser.user.id);
+        await auth.adminClient.from('colleges').delete().eq('id', college.id);
+        return jsonResponse({ error: profErr.message }, 400);
+      }
 
       if (input.request_id) {
         const { error: reqErr } = await auth.adminClient
@@ -374,6 +385,73 @@ Deno.serve(async (req) => {
       });
 
       return jsonResponse({ college });
+    }
+
+    if (body?.action === 'delete_college') {
+      if (auth.role !== 'super_admin') {
+        return jsonResponse({ error: 'Super Admin privileges required' }, 403);
+      }
+      const input = DeleteCollegeSchema.parse(body);
+
+      const { data: college, error: fetchErr } = await auth.adminClient
+        .from('colleges')
+        .select('id, slug, name')
+        .eq('id', input.target_tenant_id)
+        .maybeSingle();
+
+      if (fetchErr || !college) {
+        return jsonResponse({ error: fetchErr?.message ?? 'College not found' }, 404);
+      }
+
+      const [{ data: profiles }, { data: students }] = await Promise.all([
+        auth.adminClient.from('profiles').select('id').eq('college_id', college.id),
+        auth.adminClient
+          .from('students')
+          .select('user_id')
+          .eq('college_id', college.id)
+          .not('user_id', 'is', null),
+      ]);
+
+      const userIds = Array.from(
+        new Set([
+          ...((profiles ?? []).map((p) => p.id).filter(Boolean) as string[]),
+          ...((students ?? []).map((s) => s.user_id).filter(Boolean) as string[]),
+        ])
+      );
+
+      const { error: delErr } = await auth.adminClient
+        .from('colleges')
+        .delete()
+        .eq('id', college.id);
+
+      if (delErr) {
+        return jsonResponse({ error: delErr.message }, 400);
+      }
+
+      let deletedAuthUsers = 0;
+      for (const uid of userIds) {
+        if (uid === auth.user.id) continue;
+        const { error: authDelErr } = await auth.adminClient.auth.admin.deleteUser(uid);
+        if (!authDelErr) deletedAuthUsers += 1;
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: null,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'TENANT_DELETED',
+        target_type: 'college',
+        target_id: college.id,
+        severity: 'critical',
+        metadata: {
+          slug: college.slug,
+          name: college.name,
+          auth_users_deleted: deletedAuthUsers,
+        },
+      });
+
+      return jsonResponse({ deleted: true, auth_users_deleted: deletedAuthUsers });
     }
 
     return jsonResponse({ error: 'Unsupported action' }, 400);

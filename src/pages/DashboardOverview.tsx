@@ -43,21 +43,11 @@ export const DashboardOverview: React.FC = () => {
   const loadDashboard = useCallback(async () => {
     if (!tenant || !role || !user) return;
 
-    const [{ count: coursesCount }, { data: notices }, { count: contentsCount }] = await Promise.all([
-      supabase.from('courses').select('id', { count: 'exact', head: true }),
-      supabase
-        .from('notices')
-        .select('*')
-        .order('is_pinned', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(0, 14),
-      supabase.from('campus_contents').select('id', { count: 'exact', head: true }),
-    ]);
-
     let studentsCount = 0;
     let studentGpa: number | null = null;
     let pendingFeesCents = 0;
     let attendanceRate: number | null = null;
+    let studentRow: StudentRecord | null = null;
 
     if (role === 'college_admin' || role === 'faculty') {
       const { count } = await supabase.from('students').select('id', { count: 'exact', head: true });
@@ -73,10 +63,10 @@ export const DashboardOverview: React.FC = () => {
           )
           .eq('user_id', user.id)
           .maybeSingle(),
-        supabase.from('fee_invoices').select('amount_cents, paid_cents, status'),
-        supabase.from('attendance_logs').select('status'),
+        supabase.from('fee_invoices').select('amount_cents, paid_cents, status').neq('status', 'paid').range(0, 49),
+        supabase.from('attendance_logs').select('status').neq('status', 'excused').range(0, 199),
       ]);
-      const studentRow = (stu as StudentRecord | null) ?? null;
+      studentRow = (stu as StudentRecord | null) ?? null;
       setStudentProfile(studentRow);
       studentGpa = studentRow?.cgpa ?? null;
       pendingFeesCents = (fees ?? []).reduce(
@@ -91,6 +81,28 @@ export const DashboardOverview: React.FC = () => {
       }
     }
 
+    let noticesQuery = supabase
+      .from('notices')
+      .select('*')
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(0, 3);
+
+    if (role === 'student' && branchOnlyNotices && studentRow?.branch) {
+      const safeBranch = studentRow.branch.replace(/[,()]/g, '').trim();
+      if (safeBranch) {
+        noticesQuery = noticesQuery.or(
+          `category.ilike.%${safeBranch}%,category.in.("General","Academics","Examinations","Campus Event")`
+        );
+      }
+    }
+
+    const [{ count: coursesCount }, { data: notices }, { count: contentsCount }] = await Promise.all([
+      supabase.from('courses').select('id', { count: 'exact', head: true }),
+      noticesQuery,
+      supabase.from('campus_contents').select('id', { count: 'exact', head: true }),
+    ]);
+
     setMetrics({
       studentsCount,
       coursesCount: coursesCount ?? 0,
@@ -100,7 +112,7 @@ export const DashboardOverview: React.FC = () => {
       attendanceRate,
     });
     setRecentNotices((notices as NoticeEvent[]) ?? []);
-  }, [tenant, role, user]);
+  }, [tenant, role, user, branchOnlyNotices]);
 
   useEffect(() => {
     loadDashboard();
@@ -111,18 +123,7 @@ export const DashboardOverview: React.FC = () => {
   const basePrefix = location.pathname.startsWith('/c/') ? `/c/${tenant.slug}` : `/${tenant.slug}`;
   const mapPath = role === 'college_admin' ? 'admin/map' : role === 'student' ? 'student/map' : 'campus-map';
 
-  const visibleNotices =
-    role === 'student' && branchOnlyNotices && studentProfile
-      ? recentNotices.filter((n) => {
-          const cat = n.category.toLowerCase();
-          const branch = studentProfile.branch.toLowerCase();
-          return (
-            cat === branch ||
-            cat.includes(branch) ||
-            ['general', 'academics', 'examinations', 'campus event'].includes(cat)
-          );
-        })
-      : recentNotices;
+  const visibleNotices = recentNotices;
 
   return (
     <div className="space-y-6">

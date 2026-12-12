@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Palette, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
-import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
 import { BrandingFormSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
@@ -22,15 +21,16 @@ const PALETTE_FIELDS: Array<{ key: keyof ThemePalette; label: string }> = [
 
 export const BrandStudioPage: React.FC = () => {
   const { college: tenant, setLivePreviewCollege, refreshCollege } = useCollegeTheme();
-  const { logAuditEvent } = useAuth();
 
   const [draft, setDraft] = useState<TenantBranding | null>(tenant);
+  const lastTenantIdRef = useRef<string | null>(tenant?.id ?? null);
   const [saving, setSaving] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    if (tenant && !draft) {
+    if (tenant && (tenant.id !== lastTenantIdRef.current || !draft)) {
+      lastTenantIdRef.current = tenant.id;
       setDraft(tenant);
     }
   }, [tenant, draft]);
@@ -93,42 +93,37 @@ export const BrandStudioPage: React.FC = () => {
     }
 
     setSaving(true);
-    const { error } = await supabase
-      .from('colleges')
-      .update({
+    const { data, error } = await supabase.functions.invoke('update-tenant-branding', {
+      body: {
         name: parsed.data.name,
         short_name: parsed.data.short_name,
         tagline: parsed.data.tagline,
         logo_url: parsed.data.logo_url || null,
         map_image_url: parsed.data.map_image_url || null,
-        theme_config: {
-          layout_preset: parsed.data.layout_preset,
-          font_pairing: parsed.data.font_pairing,
-          palette: parsed.data.palette,
-        },
-      })
-      .eq('id', tenant.id);
+        layout_preset: parsed.data.layout_preset,
+        font_pairing: parsed.data.font_pairing,
+        palette: parsed.data.palette,
+      },
+    });
     setSaving(false);
 
-    if (error) {
-      setMessage({ type: 'err', text: error.message });
+    if (error || data?.error) {
+      let msg = data?.error ?? error?.message ?? 'Failed to save branding';
+      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+      if (!data?.error && ctx && typeof ctx.json === 'function') {
+        try {
+          const parsedErr = await ctx.json();
+          if (parsedErr?.error) msg = parsedErr.error;
+        } catch {
+          // ignore parse failure
+        }
+      }
+      setMessage({ type: 'err', text: msg });
       return;
     }
 
-    await logAuditEvent({
-      action: 'BRAND_UPDATED',
-      targetType: 'college',
-      targetId: tenant.id,
-      severity: 'info',
-      metadata: {
-        layout_preset: parsed.data.layout_preset,
-        font_pairing: parsed.data.font_pairing,
-      },
-      tenantId: tenant.id,
-    });
-
     await refreshCollege();
-    setMessage({ type: 'ok', text: 'College theme, logo & layout preset saved directly to Supabase!' });
+    setMessage({ type: 'ok', text: 'College theme, logo & layout preset saved via Edge Function!' });
   };
 
   const handleReset = async () => {
