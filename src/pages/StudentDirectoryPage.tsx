@@ -116,47 +116,6 @@ export const StudentDirectoryPage: React.FC = () => {
       setLoading(true);
       const t0 = performance.now();
 
-      if (below75Only) {
-        const from = (page - 1) * pageSize;
-        const to = from + pageSize - 1;
-        let q = supabase
-          .from('students')
-          .select(
-            'id, college_id, user_id, roll_number, full_name, email, branch, semester, enrollment_year, cgpa, attendance_pct, fee_status, status, created_at',
-            { count: 'exact' }
-          )
-          .lt('attendance_pct', 75);
-
-        if (branch) q = q.eq('branch', branch);
-        if (semester) q = q.eq('semester', Number(semester));
-        if (feeStatus) q = q.eq('fee_status', feeStatus);
-        if (debouncedSearch.trim()) {
-          const safe = debouncedSearch.trim().replace(/[(),]/g, '');
-          q = q.or(`full_name.ilike.%${safe}%,roll_number.ilike.%${safe}%,email.ilike.%${safe}%`);
-        }
-
-        if (sortBy === 'name_desc') q = q.order('full_name', { ascending: false }).order('id', { ascending: true });
-        else if (sortBy === 'cgpa_desc') q = q.order('cgpa', { ascending: false }).order('id', { ascending: true });
-        else if (sortBy === 'roll_asc') q = q.order('roll_number', { ascending: true }).order('id', { ascending: true });
-        else q = q.order('full_name', { ascending: true }).order('id', { ascending: true });
-
-        const { data, count, error } = await q.range(from, to);
-        const elapsed = Math.round(performance.now() - t0);
-        setQueryMs(elapsed);
-        setLoading(false);
-
-        if (error) {
-          setFetchError(error.message);
-          setRows([]);
-          setTotalCount(0);
-        } else {
-          setFetchError(null);
-          setRows((data as StudentRecord[]) ?? []);
-          setTotalCount(count ?? 0);
-        }
-        return;
-      }
-
       const { data, error } = await supabase.rpc('search_students_paginated', {
         p_search: debouncedSearch || null,
         p_branch: branch || null,
@@ -167,6 +126,7 @@ export const StudentDirectoryPage: React.FC = () => {
         p_page_size: pageSize,
         p_cursor_name: cursorOverride ? cursorOverride.name : null,
         p_cursor_id: cursorOverride ? cursorOverride.id : null,
+        p_max_attendance_pct: below75Only ? 75 : null,
       });
 
       const elapsed = Math.round(performance.now() - t0);

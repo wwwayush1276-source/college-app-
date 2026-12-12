@@ -15,6 +15,7 @@ import {
 import { AlertTriangle, BarChart3, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { AuditLogEntry, TenantBranding } from '../../types/domain';
+import { AtRiskStudentsPanel } from './AtRiskStudentsPanel';
 
 interface AnalyticsState {
   totalStudents: number;
@@ -228,6 +229,8 @@ export const AdminAnalyticsPanel: React.FC<{
           </div>
         </div>
       </div>
+
+      <AtRiskStudentsPanel subtitle="College-wide students below 75% attendance, sorted worst first" />
     </div>
   );
 };

@@ -112,6 +112,7 @@ export const CoursesPage: React.FC = () => {
         p_search: studentSearch.trim(),
         p_page: 1,
         p_page_size: 8,
+        p_max_attendance_pct: null,
       });
       setFoundStudents((data?.items as StudentRecord[]) ?? []);
     }, 200);

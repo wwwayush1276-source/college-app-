@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { NoticeEventFormSchema } from '../../lib/schemas';
 import { supabase } from '../../lib/supabase';
 import type { AttendanceStatus, CourseRecord, NoticeKind, TenantBranding } from '../../types/domain';
+import { AtRiskStudentsPanel } from './AtRiskStudentsPanel';
 
 interface FacultyStudentRow {
   student_id: string;
@@ -416,6 +417,10 @@ export const FacultyWorkspacePanel: React.FC<{
           {sendingNotice ? 'Broadcasting…' : 'Broadcast Targeted Notice'}
         </button>
       </form>
+
+      <div className="lg:col-span-12">
+        <AtRiskStudentsPanel subtitle="Scoped automatically by RLS to students enrolled in your assigned courses" />
+      </div>
     </div>
   );
 };

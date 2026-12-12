@@ -49,6 +49,7 @@ export const FeesPage: React.FC = () => {
         p_search: studentQuery.trim(),
         p_page: 1,
         p_page_size: 6,
+        p_max_attendance_pct: null,
       });
       const items = (data?.items as StudentRecord[]) ?? [];
       setStudentHits(items);
