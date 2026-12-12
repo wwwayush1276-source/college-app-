@@ -37,6 +37,7 @@ interface CollegeRequestRow {
   font_pairing: FontPairing;
   requester_name: string;
   requester_email: string;
+  admin_password?: string | null;
   notes: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
@@ -137,7 +138,7 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const handleApproveRequest = async (req: CollegeRequestRow) => {
-    const tempPassword = `Campus${Math.random().toString(36).slice(2, 8)}!1`;
+    const chosenPassword = req.admin_password || `Campus${Math.random().toString(36).slice(2, 8)}!1`;
     const { data, error } = await supabase.functions.invoke('manage-users', {
       body: {
         action: 'onboard_college',
@@ -149,7 +150,7 @@ export const SuperAdminDashboard: React.FC = () => {
         font_pairing: req.font_pairing,
         admin_name: req.requester_name,
         admin_email: req.requester_email,
-        admin_password: tempPassword,
+        admin_password: chosenPassword,
       },
     });
 
@@ -160,7 +161,9 @@ export const SuperAdminDashboard: React.FC = () => {
 
     await supabase.from('college_requests').update({ status: 'approved' }).eq('id', req.id);
     window.alert(
-      `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email}: ${tempPassword}`
+      req.admin_password
+        ? `Approved "${req.college_name}"! ${req.requester_email} can now log in at /${req.slug}/login with their chosen password.`
+        : `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email}: ${chosenPassword}`
     );
     await loadData();
   };

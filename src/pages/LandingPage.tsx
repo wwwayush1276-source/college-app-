@@ -40,6 +40,7 @@ export const LandingPage: React.FC = () => {
     font_pairing: 'dm_sans_inter' as 'jakarta_mono' | 'merriweather_source' | 'dm_sans_inter',
     requester_name: '',
     requester_email: '',
+    admin_password: '',
     notes: '',
   });
 
@@ -285,6 +286,7 @@ export const LandingPage: React.FC = () => {
                   font_pairing: 'dm_sans_inter',
                   requester_name: '',
                   requester_email: '',
+                  admin_password: '',
                   notes: '',
                 });
               }}
@@ -336,7 +338,16 @@ export const LandingPage: React.FC = () => {
                   placeholder="Your Admin Email"
                   value={reqForm.requester_email}
                   onChange={(e) => setReqForm({ ...reqForm, requester_email: e.target.value })}
-                  className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                />
+                <input
+                  required
+                  type="password"
+                  minLength={8}
+                  placeholder="Choose Admin Password (min 8 chars)"
+                  value={reqForm.admin_password}
+                  onChange={(e) => setReqForm({ ...reqForm, admin_password: e.target.value })}
+                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
                 />
                 <textarea
                   rows={2}

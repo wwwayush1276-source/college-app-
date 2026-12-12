@@ -1358,6 +1358,7 @@ CREATE TABLE IF NOT EXISTS public.college_requests (
   font_pairing TEXT NOT NULL DEFAULT 'dm_sans_inter' CHECK (font_pairing IN ('jakarta_mono', 'merriweather_source', 'dm_sans_inter')),
   requester_name TEXT NOT NULL CHECK (char_length(trim(requester_name)) BETWEEN 2 AND 120),
   requester_email TEXT NOT NULL CHECK (requester_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  admin_password TEXT,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()

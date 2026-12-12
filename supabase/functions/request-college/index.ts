@@ -11,6 +11,7 @@ const RequestCollegeSchema = z.object({
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
   requester_name: z.string().trim().min(2).max(120),
   requester_email: z.string().trim().email().max(160),
+  admin_password: z.string().min(8).max(72),
   notes: z.string().trim().max(500).optional(),
 });
 
@@ -48,6 +49,7 @@ Deno.serve(async (req) => {
         font_pairing: input.font_pairing,
         requester_name: input.requester_name,
         requester_email: input.requester_email.toLowerCase(),
+        admin_password: input.admin_password,
         notes: input.notes ?? null,
         status: 'pending',
       })
