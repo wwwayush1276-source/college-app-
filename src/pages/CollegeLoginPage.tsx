@@ -345,6 +345,93 @@ export const CollegeLoginPage: React.FC = () => {
   }
 
   // =========================================================================
+  // PRESET D LOGIN: PW LEARNING HUB (Clean Light Split Card Study Portal)
+  // =========================================================================
+  if (tenant.layout_preset === 'edtech_pw') {
+    return (
+      <div className="min-h-screen cos-bg cos-text flex flex-col justify-between p-4 sm:p-8" data-login-preset="edtech_pw">
+        <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-xs font-medium cos-text-muted hover:cos-text transition"
+          >
+            <ArrowLeft className="h-4 w-4" /> All Institutions
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {collegeSwitcher}
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl cos-surface border cos-border cos-primary-text">
+              {presetCfg.label}
+            </span>
+          </div>
+        </div>
+
+        <main className="max-w-5xl w-full mx-auto grid lg:grid-cols-12 gap-6 my-8 items-center">
+          <div className="lg:col-span-6 cos-card overflow-hidden">
+            <div
+              className="p-6 cos-on-primary flex items-center gap-4"
+              style={{
+                background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
+              }}
+            >
+              <BrandMark tenant={tenant} size="lg" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-widest opacity-90">
+                  {tenant.short_name} Study Hub
+                </div>
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold leading-snug">
+                  {tenant.name}
+                </h1>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <p className="text-sm cos-text-muted leading-relaxed">{tenant.tagline}</p>
+
+              <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
+                  <div className="font-display font-bold cos-primary-text">Batches</div>
+                  <div className="text-[11px] cos-text-muted mt-0.5">Courses &amp; Faculty</div>
+                </div>
+                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
+                  <div className="font-display font-bold cos-primary-text">75% Goal</div>
+                  <div className="text-[11px] cos-text-muted mt-0.5">Early Warning</div>
+                </div>
+                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
+                  <div className="font-display font-bold cos-primary-text">Schedule</div>
+                  <div className="text-[11px] cos-text-muted mt-0.5">Timetable &amp; Map</div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between text-xs border-t cos-border">
+                <span className="inline-flex items-center gap-1.5 cos-text-muted">
+                  <Lock className="h-3.5 w-3.5 cos-secondary-text" /> Tenant Isolation Active
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail(otherCollegeDemoEmail);
+                    setPassword('');
+                  }}
+                  className="font-semibold cos-warning-text hover:underline cursor-pointer"
+                >
+                  Test Trap ({otherCollegeDemoEmail})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">{loginFormCard}</div>
+        </main>
+
+        <footer className="max-w-5xl w-full mx-auto text-center text-[11px] cos-text-muted">
+          CampusOS • PW Learning Hub Preset
+        </footer>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // PRESET A LOGIN: MODERN TECH (Dark Glassmorphic Split-Screen + Left Tech Rail)
   // =========================================================================
   return (

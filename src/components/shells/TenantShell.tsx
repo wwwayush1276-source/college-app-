@@ -281,6 +281,189 @@ export const TenantShell: React.FC = () => {
   }
 
   // =========================================================================
+  // PRESET D: PW LEARNING HUB (Top Bar + Left Study Sidebar + Mobile Bottom Bar)
+  // =========================================================================
+  if (preset === 'edtech_pw') {
+    const mobileTabOrder = ['student', 'faculty', 'admin', 'courses', 'attendance', 'timetable', 'settings'];
+    const mobileTabs = allowedItems
+      .filter((item) => mobileTabOrder.includes(item.path))
+      .slice(0, 5);
+
+    const groups: Array<{ id: 'core' | 'campus' | 'admin'; label: string }> = [
+      { id: 'core', label: 'Study & Academics' },
+      { id: 'campus', label: 'Campus Life' },
+      { id: 'admin', label: 'Administration' },
+    ];
+
+    return (
+      <div className="min-h-screen cos-bg cos-text flex flex-col pb-20 lg:pb-0" data-shell-preset="edtech_pw">
+        {/* Sticky Top Header */}
+        <header className="sticky top-0 z-30 cos-surface border-b cos-border">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                className="hidden lg:inline-flex p-1.5 rounded-lg cos-surface-muted border cos-border hover:opacity-90 cursor-pointer shrink-0"
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              </button>
+              <BrandMark tenant={tenant} size="sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-display font-bold text-sm sm:text-base truncate">{tenant.name}</span>
+                  <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cos-surface-muted cos-primary-text shrink-0">
+                    <Sparkles className="h-3 w-3" /> {ROLE_LABELS[role] ?? role}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl cos-surface-muted border cos-border hover:opacity-90 transition"
+              >
+                <SwitchCamera className="h-3.5 w-3.5 cos-primary-text" /> Switch
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl border cos-border cos-surface hover:cos-surface-muted transition cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="lg:hidden p-2 rounded-xl cos-surface-muted border cos-border cursor-pointer"
+                aria-label="Toggle more menu"
+              >
+                {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {mobileOpen && (
+            <div className="lg:hidden cos-surface border-t cos-border px-4 py-3 grid grid-cols-2 gap-1.5">
+              {allowedItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={`${basePrefix}/${item.path}`}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium ${
+                        isActive ? 'cos-primary-bg font-semibold' : 'cos-text hover:cos-surface-muted'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          )}
+        </header>
+
+        <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
+          {/* Desktop Left Sidebar */}
+          <aside
+            className={`hidden lg:flex shrink-0 flex-col cos-surface border-r cos-border transition-all duration-200 ${
+              sidebarCollapsed ? 'w-20 px-2.5' : 'w-64 px-3.5'
+            } py-4`}
+          >
+            <nav className="flex-1 space-y-5 overflow-y-auto" aria-label="Study Hub Navigation">
+              {groups.map((grp) => {
+                const items = allowedItems.filter((i) => i.group === grp.id);
+                if (items.length === 0) return null;
+                return (
+                  <div key={grp.id} className="space-y-1">
+                    {!sidebarCollapsed && (
+                      <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider cos-text-muted">
+                        {grp.label}
+                      </div>
+                    )}
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={`${basePrefix}/${item.path}`}
+                          title={item.label}
+                          className={({ isActive }) =>
+                            `flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2.5 rounded-xl text-sm transition ${
+                              isActive
+                                ? 'cos-primary-bg font-semibold shadow-sm'
+                                : 'cos-text-muted hover:cos-text hover:cos-surface-muted'
+                            }`
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </nav>
+
+            <div className="pt-4 mt-4 border-t cos-border">
+              {!sidebarCollapsed ? (
+                <div className="p-3 rounded-xl cos-surface-muted border cos-border space-y-0.5">
+                  <div className="text-xs font-bold truncate">{profile?.full_name}</div>
+                  <div className="text-[11px] cos-text-muted truncate">{profile?.email}</div>
+                </div>
+              ) : (
+                <div className="text-center text-[10px] font-bold cos-primary-text">
+                  {tenant.short_name.slice(0, 4)}
+                </div>
+              )}
+            </div>
+          </aside>
+
+          <main className="flex-1 min-w-0 p-4 sm:p-6">
+            <Outlet />
+          </main>
+        </div>
+
+        {/* Mobile Fixed Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile Bottom Navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 cos-surface border-t cos-border px-2 py-1.5 flex items-center justify-around shadow-lg"
+        >
+          {mobileTabs.map((item) => {
+            const Icon = item.icon;
+            const shortLabel =
+              item.label === 'Account & Password'
+                ? 'Account'
+                : item.label === 'Grades & GPA'
+                ? 'Grades'
+                : item.label;
+            return (
+              <NavLink
+                key={item.path}
+                to={`${basePrefix}/${item.path}`}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-medium transition ${
+                    isActive ? 'cos-primary-text font-bold' : 'cos-text-muted'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate max-w-[60px]">{shortLabel}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // PRESET A: MODERN TECH (Dark Glassmorphic UI + Collapsible Left Sidebar)
   // =========================================================================
   return (

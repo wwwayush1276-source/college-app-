@@ -193,7 +193,7 @@ export const BrandStudioPage: React.FC = () => {
           <div className="flex items-center gap-2 font-display font-bold text-base">
             <Sparkles className="h-4 w-4 cos-primary-text" /> 1. Structural Layout Preset
           </div>
-          <div className="grid md:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {(Object.keys(LAYOUT_PRESETS) as LayoutPreset[]).map((key) => {
               const cfg = LAYOUT_PRESETS[key];
               const active = draft.layout_preset === key;

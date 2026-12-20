@@ -10,7 +10,7 @@ const BrandingUpdateSchema = z.object({
   tagline: z.string().trim().max(180),
   logo_url: z.string().url().max(500).nullable().optional(),
   map_image_url: z.string().url().max(500).nullable().optional(),
-  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light']),
+  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light', 'edtech_pw']),
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']),
   palette: z.object({
     primary: HexColor,

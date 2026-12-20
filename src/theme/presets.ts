@@ -64,6 +64,24 @@ export const LAYOUT_PRESETS: Record<LayoutPreset, PresetConfig> = {
       border: '#e2e8f0',
     },
   },
+  edtech_pw: {
+    id: 'edtech_pw',
+    label: 'PW Learning Hub',
+    description: 'PW-style study workspace with clean white cards, left sidebar, mobile bottom bar, and batch course cards.',
+    defaultFontPairing: 'jakarta_mono',
+    radius: '0.875rem',
+    palette: {
+      primary: '#5a4bda',
+      secondary: '#10b981',
+      accent: '#f59e0b',
+      background: '#f4f6fb',
+      surface: '#ffffff',
+      surfaceMuted: '#eef2ff',
+      text: '#1b2124',
+      textMuted: '#5a6470',
+      border: '#e2e8f0',
+    },
+  },
 };
 
 export const FONT_PAIRINGS: Record<

@@ -16,7 +16,7 @@ const RequestCollegeSchema = z.object({
     })),
   short_name: z.string().trim().min(2).max(24),
   tagline: z.string().trim().max(180).default('Unified Campus Operating System'),
-  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light']).default('minimalist_light'),
+  layout_preset: z.enum(['modern_dark', 'classic_academic', 'minimalist_light', 'edtech_pw']).default('minimalist_light'),
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
   requester_name: z.string().trim().min(2).max(120),
   requester_email: z.string().trim().email().max(160),

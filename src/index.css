@@ -147,3 +147,7 @@ h1, h2, h3, .font-display {
 [data-preset="minimalist_light"] .cos-card {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
+
+[data-preset="edtech_pw"] .cos-card {
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+}

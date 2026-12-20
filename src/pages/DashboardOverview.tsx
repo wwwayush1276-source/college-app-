@@ -5,13 +5,16 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   FolderOpen,
+  GraduationCap,
   KeyRound,
   MapPin,
   Megaphone,
   Palette,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -24,7 +27,14 @@ import { Target75Calculator } from '../components/portals/Target75Calculator';
 import { AttendanceEarlyWarningCard } from '../components/portals/AttendanceEarlyWarningCard';
 import { ChangePasswordCard } from '../components/ChangePasswordCard';
 import { ModalDialog } from '../components/ModalDialog';
-import type { NoticeEvent, StudentRecord } from '../types/domain';
+import type { CourseRecord, NoticeEvent, StudentRecord } from '../types/domain';
+
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good Morning';
+  if (hr < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
 
 export const DashboardOverview: React.FC = () => {
   const { college: tenant } = useCollegeTheme();
@@ -40,6 +50,7 @@ export const DashboardOverview: React.FC = () => {
     attendanceRate: null as number | null,
   });
   const [recentNotices, setRecentNotices] = useState<NoticeEvent[]>([]);
+  const [batchCourses, setBatchCourses] = useState<CourseRecord[]>([]);
   const [studentProfile, setStudentProfile] = useState<StudentRecord | null>(null);
   const [branchOnlyNotices, setBranchOnlyNotices] = useState(true);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
@@ -101,11 +112,46 @@ export const DashboardOverview: React.FC = () => {
       }
     }
 
-    const [{ count: coursesCount }, { data: notices }, { count: contentsCount }] = await Promise.all([
+    const [{ count: coursesCount }, { data: notices }, { count: contentsCount }, coursesRes] = await Promise.all([
       supabase.from('courses').select('id', { count: 'exact', head: true }),
       noticesQuery,
       supabase.from('campus_contents').select('id', { count: 'exact', head: true }),
+      role === 'student' && studentRow
+        ? supabase
+            .from('enrollments')
+            .select('courses(*, faculty:profiles!courses_faculty_id_fkey(full_name, email))')
+            .eq('student_id', studentRow.id)
+            .range(0, 5)
+        : role === 'faculty'
+        ? supabase
+            .from('courses')
+            .select('*, faculty:profiles!courses_faculty_id_fkey(full_name, email)')
+            .eq('faculty_id', user.id)
+            .order('code')
+            .range(0, 5)
+        : supabase
+            .from('courses')
+            .select('*, faculty:profiles!courses_faculty_id_fkey(full_name, email)')
+            .order('code')
+            .range(0, 5),
     ]);
+
+    let resolvedBatches: CourseRecord[] = [];
+    if (role === 'student' && studentRow) {
+      resolvedBatches = ((coursesRes.data ?? []) as Array<{ courses?: CourseRecord | null }>)
+        .map((row) => row.courses)
+        .filter((c): c is CourseRecord => Boolean(c));
+      if (resolvedBatches.length === 0) {
+        const { data: fallbackCourses } = await supabase
+          .from('courses')
+          .select('*, faculty:profiles!courses_faculty_id_fkey(full_name, email)')
+          .order('code')
+          .range(0, 5);
+        resolvedBatches = (fallbackCourses as CourseRecord[]) ?? [];
+      }
+    } else {
+      resolvedBatches = (coursesRes.data as CourseRecord[]) ?? [];
+    }
 
     setMetrics({
       studentsCount,
@@ -116,6 +162,7 @@ export const DashboardOverview: React.FC = () => {
       attendanceRate,
     });
     setRecentNotices((notices as NoticeEvent[]) ?? []);
+    setBatchCourses(resolvedBatches);
   }, [tenant, role, user, branchOnlyNotices]);
 
   useEffect(() => {
@@ -128,11 +175,203 @@ export const DashboardOverview: React.FC = () => {
   const mapPath = role === 'college_admin' ? 'admin/map' : role === 'student' ? 'student/map' : 'campus-map';
 
   const visibleNotices = recentNotices;
+  const isPwHub = tenant.layout_preset === 'edtech_pw';
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="cos-card p-6 flex flex-wrap items-center justify-between gap-4">
+      {isPwHub ? (
+        <>
+          {/* PW-Style Greeting Hero Banner */}
+          <div
+            className="rounded-2xl p-6 sm:p-7 cos-on-primary shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+            style={{
+              background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
+            }}
+          >
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full cos-header-pill">
+                <Sparkles className="h-3.5 w-3.5" />
+                {tenant.short_name} Study Hub • {role.replace('_', ' ')}
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
+                {getGreeting()}, {profile?.full_name ?? 'Learner'}!
+              </h1>
+              <p className="text-xs sm:text-sm opacity-90">
+                {role === 'student' && studentProfile
+                  ? `${studentProfile.branch} • Semester ${studentProfile.semester} • Stay consistent to hit your 75%+ target.`
+                  : `${tenant.name} — Organized batches, live attendance & campus alerts in one study workspace.`}
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Link
+                  to={`${basePrefix}/courses`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl cos-surface cos-text text-xs font-bold shadow-sm hover:opacity-95"
+                >
+                  <BookOpen className="h-3.5 w-3.5 cos-primary-text" /> Explore Batches
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowChangePasswordModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl cos-header-pill text-xs font-semibold cursor-pointer hover:opacity-90"
+                >
+                  <KeyRound className="h-3.5 w-3.5" /> Change Password
+                </button>
+              </div>
+            </div>
+
+            {/* Progress / Attendance Summary Pill */}
+            <div className="grid grid-cols-3 gap-2.5 shrink-0">
+              {role === 'student' ? (
+                <>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">Attendance</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">
+                      {metrics.attendanceRate !== null ? `${metrics.attendanceRate}%` : '—'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">CGPA</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">
+                      {metrics.studentGpa !== null ? Number(metrics.studentGpa).toFixed(2) : '—'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">Fee Due</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">
+                      ${(metrics.pendingFeesCents / 100).toFixed(0)}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">Students</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">
+                      {metrics.studentsCount.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">Batches</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">{metrics.coursesCount}</div>
+                  </div>
+                  <div className="rounded-xl p-3 cos-header-pill text-center min-w-[84px]">
+                    <div className="text-[10px] uppercase tracking-wide opacity-85">Resources</div>
+                    <div className="font-display text-xl font-extrabold mt-0.5">{metrics.contentsCount}</div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Quick-Action Icon Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { to: 'courses', label: 'My Batches', sub: `${metrics.coursesCount} active`, icon: BookOpen },
+              { to: 'attendance', label: 'Attendance', sub: 'Daily tracker', icon: CheckCircle2 },
+              { to: 'timetable', label: 'Timetable', sub: 'Class slots', icon: CalendarClock },
+              { to: 'campus-content', label: 'Study Vault', sub: `${metrics.contentsCount} files`, icon: FolderOpen },
+              { to: 'notices-events', label: 'Updates', sub: 'Notices & events', icon: Megaphone },
+              { to: mapPath, label: 'Campus Map', sub: 'Locations', icon: MapPin },
+            ].map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <Link
+                  key={tile.to}
+                  to={`${basePrefix}/${tile.to}`}
+                  className="cos-card p-3.5 flex items-center gap-3 hover:-translate-y-0.5 transition"
+                >
+                  <div className="h-10 w-10 rounded-xl cos-surface-muted flex items-center justify-center shrink-0">
+                    <Icon className="h-5 w-5 cos-primary-text" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-xs truncate">{tile.label}</div>
+                    <div className="text-[11px] cos-text-muted truncate">{tile.sub}</div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* PW Batch-Style Course Cards */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5 cos-primary-text" />
+                  {role === 'student' ? 'Your Learning Batches' : 'Active Course Batches'}
+                </h2>
+                <p className="text-xs cos-text-muted">Quick access to batch instructors, credits, and schedules</p>
+              </div>
+              <Link
+                to={`${basePrefix}/courses`}
+                className="inline-flex items-center gap-1 text-xs font-semibold cos-primary-text hover:underline"
+              >
+                All Batches <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {batchCourses.length === 0 ? (
+              <div className="cos-card p-6 text-xs cos-text-muted">
+                No courses published for your portal yet.
+              </div>
+            ) : (
+              <div className="flex overflow-x-auto snap-x gap-4 pb-2 md:grid md:grid-cols-2 lg:grid-cols-3 md:overflow-visible md:pb-0">
+                {batchCourses.map((c) => (
+                  <div
+                    key={c.id}
+                    className="cos-card overflow-hidden flex flex-col justify-between min-w-[265px] sm:min-w-[290px] md:min-w-0 snap-start"
+                  >
+                    <div
+                      className="p-4 cos-on-primary flex items-center justify-between gap-2"
+                      style={{
+                        background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.accent})`,
+                      }}
+                    >
+                      <span className="font-mono-code text-xs font-bold px-2.5 py-0.5 rounded-full cos-header-pill">
+                        {c.code}
+                      </span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full cos-header-pill">
+                        Sem {c.semester} • {c.credits} Cr
+                      </span>
+                    </div>
+
+                    <div className="p-4 space-y-2 flex-1">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider cos-primary-text">
+                        {c.branch}
+                      </div>
+                      <h3 className="font-display font-bold text-sm leading-snug line-clamp-2">{c.title}</h3>
+                      <div className="text-xs cos-text-muted pt-1">
+                        Faculty: <span className="font-semibold cos-text">{c.faculty?.full_name ?? 'TBA'}</span>
+                      </div>
+                      {c.room && (
+                        <div className="text-[11px] cos-text-muted font-mono-code">Room: {c.room}</div>
+                      )}
+                    </div>
+
+                    <div className="px-4 py-3 border-t cos-border cos-surface-muted flex items-center justify-between gap-2 text-xs">
+                      <Link
+                        to={`${basePrefix}/timetable`}
+                        className="font-medium cos-text-muted hover:cos-text"
+                      >
+                        Schedule
+                      </Link>
+                      <Link
+                        to={`${basePrefix}/courses`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg cos-primary-bg font-semibold"
+                      >
+                        Open Batch <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <>
+          {/* Welcome Banner */}
+          <div className="cos-card p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wider cos-primary-text">
             {tenant.name} • {role.replace('_', ' ')}
@@ -169,6 +408,8 @@ export const DashboardOverview: React.FC = () => {
           </button>
         </div>
       </div>
+        </>
+      )}
 
       {/* Role-Specific KPI Row */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

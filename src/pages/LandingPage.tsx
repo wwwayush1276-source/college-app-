@@ -23,6 +23,7 @@ const PRESET_BADGE: Record<string, string> = {
   modern_dark: 'Modern Dark',
   classic_academic: 'Classic Academic',
   minimalist_light: 'Minimalist Light',
+  edtech_pw: 'PW Learning Hub',
 };
 
 export const LandingPage: React.FC = () => {
@@ -37,7 +38,7 @@ export const LandingPage: React.FC = () => {
     slug: '',
     short_name: '',
     tagline: 'Unified Campus Operating System',
-    layout_preset: 'minimalist_light' as 'modern_dark' | 'classic_academic' | 'minimalist_light',
+    layout_preset: 'minimalist_light' as 'modern_dark' | 'classic_academic' | 'minimalist_light' | 'edtech_pw',
     font_pairing: 'dm_sans_inter' as 'jakarta_mono' | 'merriweather_source' | 'dm_sans_inter',
     requester_name: '',
     requester_email: '',
@@ -356,13 +357,14 @@ export const LandingPage: React.FC = () => {
                   aria-label="Theme layout preset"
                   value={reqForm.layout_preset}
                   onChange={(e) =>
-                    setReqForm({ ...reqForm, layout_preset: e.target.value as 'modern_dark' | 'classic_academic' | 'minimalist_light' })
+                    setReqForm({ ...reqForm, layout_preset: e.target.value as 'modern_dark' | 'classic_academic' | 'minimalist_light' | 'edtech_pw' })
                   }
                   className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
                 >
                   <option value="modern_dark">Modern Tech</option>
                   <option value="classic_academic">Classic Academic</option>
                   <option value="minimalist_light">Minimalist Mobile-First</option>
+                  <option value="edtech_pw">PW Learning Hub</option>
                 </select>
                 <input
                   required

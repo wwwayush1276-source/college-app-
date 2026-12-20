@@ -1,4 +1,4 @@
-export type LayoutPreset = 'modern_dark' | 'classic_academic' | 'minimalist_light';
+export type LayoutPreset = 'modern_dark' | 'classic_academic' | 'minimalist_light' | 'edtech_pw';
 export type FontPairing = 'jakarta_mono' | 'merriweather_source' | 'dm_sans_inter';
 export type TenantStatus = 'active' | 'suspended';
 export type AppRole = 'student' | 'faculty' | 'college_admin' | 'super_admin';

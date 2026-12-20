@@ -443,6 +443,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <option value="modern_dark">Modern Dark</option>
                   <option value="classic_academic">Classic Academic</option>
                   <option value="minimalist_light">Minimalist Light</option>
+                  <option value="edtech_pw">PW Learning Hub</option>
                 </select>
                 <select
                   aria-label="Font pairing"
