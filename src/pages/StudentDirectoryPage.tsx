@@ -408,6 +408,12 @@ export const StudentDirectoryPage: React.FC = () => {
     };
 
     try {
+      const systemPrompt = [
+        'Convert the user student-directory question into a JSON object with ONLY the applicable keys from this allow-list:',
+        '{ "branch"?: string, "semester"?: integer 1..12, "fee_status"?: "paid"|"partial"|"pending"|"overdue", "max_attendance_pct"?: number 0..100, "search"?: string }',
+        'Return ONLY valid JSON with no markdown, no explanation, and no unknown keys. Omit keys not mentioned.',
+      ].join('\n');
+
       data = await trackAICall(
         {
           featureName: 'Ask Campus (Intent Router)',
@@ -416,11 +422,16 @@ export const StudentDirectoryPage: React.FC = () => {
           modelId: 'gpt-6-luna',
           routingReason: 'Structured JSON filter intent -> search_students_paginated RPC',
           groundedContextSummary: 'Allow-listed Zod schema only (0 student rows sent to LLM)',
-          fallbackChars: { inputChars: 520 + q.length, outputChars: 110 },
+          fallbackChars: { inputChars: systemPrompt.length + q.length, outputChars: 110 },
         },
         async ({ simulateFailover }) => {
-          const { data: fnData, error } = await supabase.functions.invoke('ask-campus', {
-            body: { question: q, simulate_failover: simulateFailover },
+          const { data: fnData, error } = await supabase.functions.invoke('ai-router', {
+            body: {
+              prompt: q,
+              systemPrompt,
+              tier: 'auto',
+              simulateFailover,
+            },
           });
 
           if (error || fnData?.error) {
@@ -437,7 +448,57 @@ export const StudentDirectoryPage: React.FC = () => {
             throw new Error(msg);
           }
 
-          return withAITelemetry(fnData, fnData?.telemetry);
+          const rawText = String(fnData?.text ?? '').trim();
+          let parsedFilters: Record<string, unknown> = {};
+          try {
+            parsedFilters = JSON.parse(rawText) as Record<string, unknown>;
+          } catch {
+            throw new Error('I could not understand that, try rephrasing.');
+          }
+
+          const filters = {
+            branch: typeof parsedFilters.branch === 'string' ? parsedFilters.branch : undefined,
+            semester:
+              typeof parsedFilters.semester === 'number' && parsedFilters.semester >= 1 && parsedFilters.semester <= 12
+                ? Math.trunc(parsedFilters.semester)
+                : undefined,
+            fee_status:
+              parsedFilters.fee_status === 'paid' ||
+              parsedFilters.fee_status === 'partial' ||
+              parsedFilters.fee_status === 'pending' ||
+              parsedFilters.fee_status === 'overdue'
+                ? (parsedFilters.fee_status as FeeStatus)
+                : undefined,
+            max_attendance_pct:
+              typeof parsedFilters.max_attendance_pct === 'number' &&
+              parsedFilters.max_attendance_pct >= 0 &&
+              parsedFilters.max_attendance_pct <= 100
+                ? parsedFilters.max_attendance_pct
+                : undefined,
+            search: typeof parsedFilters.search === 'string' ? parsedFilters.search : undefined,
+          };
+
+          const { data: rpcResults, error: rpcErr } = await supabase.rpc('search_students_paginated', {
+            p_search: filters.search ?? null,
+            p_branch: filters.branch ?? null,
+            p_semester: filters.semester ?? null,
+            p_fee_status: filters.fee_status ?? null,
+            p_sort_by: filters.max_attendance_pct !== undefined ? 'attendance_asc' : 'name_asc',
+            p_page: 1,
+            p_page_size: 25,
+            p_cursor_name: null,
+            p_cursor_id: null,
+            p_max_attendance_pct: filters.max_attendance_pct ?? null,
+          });
+
+          if (rpcErr) throw new Error(rpcErr.message);
+
+          const combined = {
+            filters,
+            results: rpcResults as SearchResponse,
+            telemetry: fnData?.telemetry as TrackCallTelemetryOverride | undefined,
+          };
+          return withAITelemetry(combined, fnData?.telemetry as TrackCallTelemetryOverride | undefined);
         }
       );
     } catch (err) {

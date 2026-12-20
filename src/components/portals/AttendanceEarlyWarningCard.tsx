@@ -95,8 +95,38 @@ async function invokeAttendanceNudge(
         fallbackChars: { inputChars: 420, outputChars: 240 },
       },
       async ({ simulateFailover }) => {
-        const { data, error } = await supabase.functions.invoke('attendance-nudge', {
-          body: { language: lang, simulate_failover: simulateFailover },
+        const { data: projData } = await supabase.rpc('attendance_projection');
+        const projRows = (projData as AttendanceProjectionRow[] | null) ?? [];
+        const urgentCourses = [...projRows].slice(0, 3).map((c) => ({
+          course_code: c.course_code,
+          classes_held: c.classes_held,
+          classes_attended: c.classes_attended,
+          current_pct: c.current_pct,
+          classes_remaining: c.classes_remaining,
+          classes_needed: c.classes_needed,
+          can_miss: c.can_miss,
+          risk_level: c.risk_level,
+        }));
+
+        const targetLang = lang === 'hi' ? 'Hindi (Devanagari script)' : 'English';
+        const systemPrompt = [
+          `You are a kind, supportive university attendance advisor writing in ${targetLang}.`,
+          'Given ONLY numeric attendance statistics per course_code, return strict JSON matching:',
+          '{"message": string, "action_plan": string[]}',
+          'Constraints:',
+          '- "message" must be warm, encouraging, concise, and strictly under 400 characters.',
+          '- "action_plan" must contain at most 3 short, practical bullet items.',
+          '- Use only the exact numbers and course codes provided; do not invent names or figures.',
+        ].join('\n');
+        const prompt = JSON.stringify({ courses: urgentCourses });
+
+        const { data, error } = await supabase.functions.invoke('ai-router', {
+          body: {
+            prompt,
+            systemPrompt,
+            tier: 'auto',
+            simulateFailover,
+          },
         });
 
         if (error || data?.error) {
@@ -113,8 +143,38 @@ async function invokeAttendanceNudge(
           throw new Error(msg);
         }
 
-        const typed = data as NudgeResponse;
-        return withAITelemetry(typed, typed.telemetry);
+        const rawText = String(data?.text ?? '').trim();
+        let message = rawText;
+        let action_plan: string[] = [];
+        let source: 'llm' | 'fallback' = 'llm';
+
+        try {
+          const parsed = JSON.parse(rawText) as { message?: string; action_plan?: string[] };
+          if (typeof parsed.message === 'string' && parsed.message.trim()) {
+            message = parsed.message.trim();
+            action_plan = Array.isArray(parsed.action_plan)
+              ? parsed.action_plan.filter((s): s is string => typeof s === 'string').slice(0, 3)
+              : [];
+          }
+        } catch {
+          if (!message) {
+            source = 'fallback';
+            message =
+              lang === 'hi'
+                ? 'आपकी उपस्थिति रिपोर्ट तैयार है। कृपया 75% बनाए रखने के लिए नियमित कक्षाएं लें।'
+                : 'Your attendance projection is ready. Stay consistent to maintain 75%+ across your courses.';
+          }
+        }
+
+        const result: NudgeResponse = {
+          source,
+          language: lang,
+          message,
+          action_plan,
+          courses: projRows,
+          telemetry: data?.telemetry as TrackCallTelemetryOverride | undefined,
+        };
+        return withAITelemetry(result, data?.telemetry as TrackCallTelemetryOverride | undefined);
       }
     );
     return { payload };
