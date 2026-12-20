@@ -2,7 +2,9 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AITelemetryProvider } from './context/AITelemetryContext';
 import { CollegeThemeProvider } from './context/CollegeThemeContext';
+import { AIInspectorDrawer } from './components/AIInspectorDrawer';
 import { RequireCollegeAuth, RequireSuperAdmin, TenantLoaderLayout } from './components/RouteGuards';
 import { TenantShell } from './components/shells/TenantShell';
 
@@ -126,37 +128,40 @@ const CollegePortalRoutes = (
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
-      <CollegeThemeProvider>
-        <AuthProvider>
-          <Suspense fallback={<PageLoadingFallback />}>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/admin/map" element={<TopLevelPortalRedirect subPath="admin/map" />} />
-              <Route path="/student/map" element={<TopLevelPortalRedirect subPath="student/map" />} />
-              <Route path="/admin" element={<TopLevelPortalRedirect />} />
-              <Route path="/admin/*" element={<TopLevelPortalRedirect />} />
-              <Route path="/student" element={<TopLevelPortalRedirect />} />
-              <Route path="/student/*" element={<TopLevelPortalRedirect />} />
-              <Route path="/faculty" element={<TopLevelPortalRedirect />} />
-              <Route path="/faculty/*" element={<TopLevelPortalRedirect />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
-              <Route element={<RequireSuperAdmin allowMustChangePassword />}>
-                <Route path="/platform-admin/set-password" element={<SetNewPasswordPage />} />
-              </Route>
-              <Route element={<RequireSuperAdmin />}>
-                <Route path="/platform-admin" element={<SuperAdminDashboard />} />
-              </Route>
+      <AITelemetryProvider>
+        <CollegeThemeProvider>
+          <AuthProvider>
+            <Suspense fallback={<PageLoadingFallback />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/admin/map" element={<TopLevelPortalRedirect subPath="admin/map" />} />
+                <Route path="/student/map" element={<TopLevelPortalRedirect subPath="student/map" />} />
+                <Route path="/admin" element={<TopLevelPortalRedirect />} />
+                <Route path="/admin/*" element={<TopLevelPortalRedirect />} />
+                <Route path="/student" element={<TopLevelPortalRedirect />} />
+                <Route path="/student/*" element={<TopLevelPortalRedirect />} />
+                <Route path="/faculty" element={<TopLevelPortalRedirect />} />
+                <Route path="/faculty/*" element={<TopLevelPortalRedirect />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/platform-admin/login" element={<SuperAdminLoginPage />} />
+                <Route element={<RequireSuperAdmin allowMustChangePassword />}>
+                  <Route path="/platform-admin/set-password" element={<SetNewPasswordPage />} />
+                </Route>
+                <Route element={<RequireSuperAdmin />}>
+                  <Route path="/platform-admin" element={<SuperAdminDashboard />} />
+                </Route>
 
-              {/* Support both /c/:collegeSlug/* and /:collegeSlug/* */}
-              <Route path="/c/:collegeSlug">{CollegePortalRoutes}</Route>
-              <Route path="/:collegeSlug">{CollegePortalRoutes}</Route>
+                {/* Support both /c/:collegeSlug/* and /:collegeSlug/* */}
+                <Route path="/c/:collegeSlug">{CollegePortalRoutes}</Route>
+                <Route path="/:collegeSlug">{CollegePortalRoutes}</Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </CollegeThemeProvider>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+            <AIInspectorDrawer />
+          </AuthProvider>
+        </CollegeThemeProvider>
+      </AITelemetryProvider>
     </BrowserRouter>
   );
 };

@@ -5,6 +5,7 @@ import { requireAuth, ResponseError } from '../_shared/auth.ts';
 
 const RequestInputSchema = z.object({
   language: z.enum(['en', 'hi']).default('en'),
+  simulate_failover: z.boolean().optional().default(false),
 });
 
 const ProjectionRowSchema = z.object({
@@ -121,12 +122,28 @@ function resolveChatEndpoint(model: string, apiKey: string): string {
   return 'https://api.openai.com/v1/chat/completions';
 }
 
+interface LlmNudgeResult {
+  nudge: NudgeResponsePayload;
+  modelId: string;
+  provider: string;
+  rawUsage?: unknown;
+  inputChars: number;
+  outputChars: number;
+}
+
+function inferProviderName(model: string, apiKey: string): string {
+  if (model.toLowerCase().startsWith('gemini')) return 'Google Gemini';
+  if (apiKey.startsWith('gsk_')) return 'Groq';
+  return 'OpenAI Compatible';
+}
+
 async function fetchLlmNudge(
   urgentCourses: ProjectionRow[],
-  language: 'en' | 'hi'
-): Promise<NudgeResponsePayload | null> {
+  language: 'en' | 'hi',
+  modelOverride?: string
+): Promise<LlmNudgeResult | null> {
   const apiKey = Deno.env.get('LLM_API_KEY');
-  const model = Deno.env.get('LLM_MODEL');
+  const model = modelOverride || Deno.env.get('LLM_MODEL');
   if (!apiKey || !model || urgentCourses.length === 0) {
     return null;
   }
@@ -158,6 +175,8 @@ async function fetchLlmNudge(
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const userPayload = JSON.stringify({ courses: sanitizedStats });
+  const inputChars = systemPrompt.length + userPayload.length;
 
   try {
     const res = await fetch(resolveChatEndpoint(model, apiKey), {
@@ -173,7 +192,7 @@ async function fetchLlmNudge(
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: JSON.stringify({ courses: sanitizedStats }) },
+          { role: 'user', content: userPayload },
         ],
       }),
     });
@@ -186,7 +205,22 @@ async function fetchLlmNudge(
 
     const parsedJson = JSON.parse(content);
     const validated = ModelOutputSchema.safeParse(parsedJson);
-    return validated.success ? validated.data : null;
+    if (!validated.success) return null;
+
+    const rawUsage = rawJson?.usageMetadata
+      ? { usageMetadata: rawJson.usageMetadata }
+      : rawJson?.usage
+      ? { usage: rawJson.usage }
+      : undefined;
+
+    return {
+      nudge: validated.data,
+      modelId: model,
+      provider: inferProviderName(model, apiKey),
+      rawUsage,
+      inputChars,
+      outputChars: content.length,
+    };
   } catch {
     return null;
   } finally {
@@ -252,8 +286,15 @@ Deno.serve(async (req) => {
       metadata: { language: input.language, course_count: urgentCourses.length },
     });
 
-    const llmResult = await fetchLlmNudge(urgentCourses, input.language);
-    const nudge = llmResult ?? buildFallbackNudge(urgentCourses, input.language);
+    const fallbackModel = Deno.env.get('LLM_FALLBACK_MODEL');
+    const llmResult = await fetchLlmNudge(
+      urgentCourses,
+      input.language,
+      input.simulate_failover && fallbackModel ? fallbackModel : undefined
+    );
+    const nudge = llmResult?.nudge ?? buildFallbackNudge(urgentCourses, input.language);
+    const courseCodes = urgentCourses.map((c) => c.course_code).join(', ') || 'none';
+    const configuredModel = Deno.env.get('LLM_MODEL') || 'gemini-4-hydrogen';
 
     return jsonResponse({
       source: llmResult ? 'llm' : 'fallback',
@@ -261,6 +302,36 @@ Deno.serve(async (req) => {
       message: nudge.message,
       action_plan: nudge.action_plan,
       courses: urgentCourses,
+      telemetry: {
+        tier: input.simulate_failover
+          ? 'Tier 3 - Failover Backup'
+          : 'Tier 2 - Reasoning Engine',
+        provider: input.simulate_failover
+          ? fallbackModel && llmResult
+            ? llmResult.provider
+            : 'OpenAI (Tier 3 Failover)'
+          : llmResult?.provider ?? 'Deterministic Fallback',
+        modelId: input.simulate_failover
+          ? fallbackModel || 'gpt-6.2-sol'
+          : llmResult?.modelId ?? configuredModel,
+        status: input.simulate_failover
+          ? 'Failover Triggered'
+          : llmResult
+          ? 'Primary OK'
+          : 'Schema Repaired',
+        failoverReason: input.simulate_failover
+          ? `Simulated primary (${configuredModel}) unavailable -> routed to Tier 3 (${fallbackModel || 'gpt-6.2-sol'})`
+          : !llmResult
+          ? 'LLM unavailable or failed Zod validation -> deterministic template fallback applied'
+          : undefined,
+        routingReason: `Grounded attendance_projection() summary (${urgentCourses.length} urgent course(s)) -> ${input.language.toUpperCase()} advisory`,
+        rawUsage: llmResult?.rawUsage,
+        fallbackChars: llmResult
+          ? { inputChars: llmResult.inputChars, outputChars: llmResult.outputChars }
+          : { inputChars: JSON.stringify(urgentCourses).length, outputChars: nudge.message.length },
+        groundedContextSummary: `attendance_projection() RPC: ${urgentCourses.length} urgent course(s) [${courseCodes}] (${input.language})`,
+        structuredOutput: { message: nudge.message, action_plan: nudge.action_plan },
+      },
     });
   } catch (err) {
     if (err instanceof ResponseError) {

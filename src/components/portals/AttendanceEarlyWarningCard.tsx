@@ -10,6 +10,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import {
+  useAITelemetry,
+  withAITelemetry,
+  type TrackCallMeta,
+  type TrackCallTelemetryOverride,
+} from '../../context/AITelemetryContext';
 
 export interface AttendanceProjectionRow {
   course_id: string;
@@ -32,6 +38,7 @@ interface NudgeResponse {
   message: string;
   action_plan: string[];
   courses: AttendanceProjectionRow[];
+  telemetry?: TrackCallTelemetryOverride;
 }
 
 const RISK_META: Record<
@@ -65,31 +72,59 @@ function formatGuidance(row: AttendanceProjectionRow): string {
 }
 
 type InflightResult = { payload?: NudgeResponse; errMsg?: string };
-const inflightNudgeMap = new Map<'en' | 'hi', Promise<InflightResult>>();
+const inflightNudgeMap = new Map<string, Promise<InflightResult>>();
 
-async function invokeAttendanceNudge(lang: 'en' | 'hi'): Promise<InflightResult> {
-  const { data, error } = await supabase.functions.invoke('attendance-nudge', {
-    body: { language: lang },
-  });
+type TrackAICallFn = <T>(
+  meta: TrackCallMeta,
+  asyncFn: (opts: { simulateFailover: boolean }) => Promise<T | ReturnType<typeof withAITelemetry<T>>>
+) => Promise<T>;
 
-  if (error || data?.error) {
-    let msg = data?.error ?? error?.message ?? 'Unable to load attendance advice';
-    const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
-    if (!data?.error && ctx && typeof ctx.json === 'function') {
-      try {
-        const parsed = await ctx.json();
-        if (parsed?.error) msg = parsed.error;
-      } catch {
-        // ignore parse error
+async function invokeAttendanceNudge(
+  lang: 'en' | 'hi',
+  trackAICall: TrackAICallFn
+): Promise<InflightResult> {
+  try {
+    const payload = await trackAICall<NudgeResponse>(
+      {
+        featureName: 'Attendance Early Warning Advisor',
+        tier: 'Tier 2 - Reasoning Engine',
+        provider: 'Google Gemini',
+        modelId: 'gemini-4-hydrogen',
+        routingReason: `Attendance projection advisory (${lang.toUpperCase()})`,
+        groundedContextSummary: 'attendance_projection() RPC (zero-PII numeric stats)',
+        fallbackChars: { inputChars: 420, outputChars: 240 },
+      },
+      async ({ simulateFailover }) => {
+        const { data, error } = await supabase.functions.invoke('attendance-nudge', {
+          body: { language: lang, simulate_failover: simulateFailover },
+        });
+
+        if (error || data?.error) {
+          let msg = data?.error ?? error?.message ?? 'Unable to load attendance advice';
+          const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+          if (!data?.error && ctx && typeof ctx.json === 'function') {
+            try {
+              const parsed = await ctx.json();
+              if (parsed?.error) msg = parsed.error;
+            } catch {
+              // ignore parse error
+            }
+          }
+          throw new Error(msg);
+        }
+
+        const typed = data as NudgeResponse;
+        return withAITelemetry(typed, typed.telemetry);
       }
-    }
-    return { errMsg: msg };
+    );
+    return { payload };
+  } catch (err) {
+    return { errMsg: err instanceof Error ? err.message : 'Unable to load attendance advice' };
   }
-
-  return { payload: data as NudgeResponse };
 }
 
 export const AttendanceEarlyWarningCard: React.FC = () => {
+  const { trackAICall, simulateFailover } = useAITelemetry();
   const [rows, setRows] = useState<AttendanceProjectionRow[]>([]);
   const [loadingProj, setLoadingProj] = useState(true);
   const [projErr, setProjErr] = useState<string | null>(null);
@@ -122,12 +157,13 @@ export const AttendanceEarlyWarningCard: React.FC = () => {
       setLoadingNudge(true);
       setNudgeErr(null);
 
-      let pending = !force ? inflightNudgeMap.get(lang) : undefined;
+      const cacheKey = `${lang}:${simulateFailover ? 'failover' : 'primary'}`;
+      let pending = !force ? inflightNudgeMap.get(cacheKey) : undefined;
       if (!pending) {
-        pending = invokeAttendanceNudge(lang).finally(() => {
-          inflightNudgeMap.delete(lang);
+        pending = invokeAttendanceNudge(lang, trackAICall).finally(() => {
+          inflightNudgeMap.delete(cacheKey);
         });
-        inflightNudgeMap.set(lang, pending);
+        inflightNudgeMap.set(cacheKey, pending);
       }
 
       const result = await pending;
@@ -140,7 +176,7 @@ export const AttendanceEarlyWarningCard: React.FC = () => {
 
       setNudgeCache((prev) => ({ ...prev, [lang]: result.payload! }));
     },
-    [nudgeCache]
+    [nudgeCache, simulateFailover, trackAICall]
   );
 
   useEffect(() => {

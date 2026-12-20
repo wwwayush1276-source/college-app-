@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
+import {
+  useAITelemetry,
+  withAITelemetry,
+  type TrackCallTelemetryOverride,
+} from '../context/AITelemetryContext';
 import { parseCsvText, SAMPLE_STUDENT_CSV } from '../lib/csv';
 import { CreateStudentSchema, EditStudentSchema, StudentCsvRowSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
@@ -31,6 +36,7 @@ interface SearchResponse {
 export const StudentDirectoryPage: React.FC = () => {
   const { college: tenant } = useCollegeTheme();
   const { role, logAuditEvent } = useAuth();
+  const { trackAICall } = useAITelemetry();
 
   const [rows, setRows] = useState<StudentRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -389,26 +395,58 @@ export const StudentDirectoryPage: React.FC = () => {
     setAskingCampus(true);
     setAskError(null);
 
-    const { data, error } = await supabase.functions.invoke('ask-campus', {
-      body: { question: q },
-    });
+    let data: {
+      filters?: {
+        branch?: string;
+        semester?: number;
+        fee_status?: FeeStatus;
+        max_attendance_pct?: number;
+        search?: string;
+      };
+      results?: SearchResponse;
+      telemetry?: TrackCallTelemetryOverride;
+    };
 
-    setAskingCampus(false);
+    try {
+      data = await trackAICall(
+        {
+          featureName: 'Ask Campus (Intent Router)',
+          tier: 'Tier 1 - Fast Router',
+          provider: 'Groq',
+          modelId: 'gpt-6-luna',
+          routingReason: 'Structured JSON filter intent -> search_students_paginated RPC',
+          groundedContextSummary: 'Allow-listed Zod schema only (0 student rows sent to LLM)',
+          fallbackChars: { inputChars: 520 + q.length, outputChars: 110 },
+        },
+        async ({ simulateFailover }) => {
+          const { data: fnData, error } = await supabase.functions.invoke('ask-campus', {
+            body: { question: q, simulate_failover: simulateFailover },
+          });
 
-    if (error || data?.error) {
-      let msg = data?.error ?? error?.message ?? 'I could not understand that, try rephrasing.';
-      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
-      if (!data?.error && ctx && typeof ctx.json === 'function') {
-        try {
-          const parsed = await ctx.json();
-          if (parsed?.error) msg = parsed.error;
-        } catch {
-          // ignore parse failure
+          if (error || fnData?.error) {
+            let msg = fnData?.error ?? error?.message ?? 'I could not understand that, try rephrasing.';
+            const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+            if (!fnData?.error && ctx && typeof ctx.json === 'function') {
+              try {
+                const parsed = await ctx.json();
+                if (parsed?.error) msg = parsed.error;
+              } catch {
+                // ignore parse failure
+              }
+            }
+            throw new Error(msg);
+          }
+
+          return withAITelemetry(fnData, fnData?.telemetry);
         }
-      }
-      setAskError(msg);
+      );
+    } catch (err) {
+      setAskingCampus(false);
+      setAskError(err instanceof Error ? err.message : 'I could not understand that, try rephrasing.');
       return;
     }
+
+    setAskingCampus(false);
 
     const filters = (data?.filters ?? {}) as {
       branch?: string;

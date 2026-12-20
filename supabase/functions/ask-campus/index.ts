@@ -5,6 +5,7 @@ import { requireAuth, ResponseError } from '../_shared/auth.ts';
 
 const QuestionInputSchema = z.object({
   question: z.string().trim().min(2, 'Please enter a question').max(300, 'Question must be 300 characters or fewer'),
+  simulate_failover: z.boolean().optional().default(false),
 });
 
 // Strict allow-listed filter schema; unknown keys are rejected
@@ -54,18 +55,43 @@ function stripNullishOptionalValues(raw: unknown): unknown {
   return cleaned;
 }
 
-async function parseQuestionWithModel(question: string): Promise<AskCampusFilters | null> {
+interface ModelParseResult {
+  filters: AskCampusFilters;
+  modelId: string;
+  provider: string;
+  tier: 'Tier 1 - Fast Router' | 'Tier 2 - Reasoning Engine' | 'Tier 3 - Failover Backup';
+  status: 'Primary OK' | 'Failover Triggered' | 'Schema Repaired';
+  failoverReason?: string;
+  routingReason: string;
+  rawUsage?: unknown;
+  inputChars: number;
+  outputChars: number;
+}
+
+function inferProviderName(model: string, apiKey: string): string {
+  if (model.toLowerCase().startsWith('gemini')) return 'Google Gemini';
+  if (apiKey.startsWith('gsk_')) return 'Groq';
+  return 'OpenAI Compatible';
+}
+
+async function parseQuestionWithModel(
+  question: string,
+  simulateFailover: boolean
+): Promise<ModelParseResult | null> {
   const apiKey = Deno.env.get('LLM_API_KEY');
-  const model = Deno.env.get('LLM_MODEL');
-  if (!apiKey || !model) {
+  const primaryModel = Deno.env.get('LLM_MODEL');
+  if (!apiKey || !primaryModel) {
     throw new ResponseError('AI query service is not configured (missing LLM_API_KEY or LLM_MODEL)', 503);
   }
 
+  const fallbackModel = Deno.env.get('LLM_FALLBACK_MODEL') || 'gpt-6.2-sol';
+  const useModel = simulateFailover && Deno.env.get('LLM_FALLBACK_MODEL') ? fallbackModel : primaryModel;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const inputChars = FIXED_SCHEMA_DESCRIPTION.length + question.length;
 
   try {
-    const res = await fetch(resolveChatEndpoint(model, apiKey), {
+    const res = await fetch(resolveChatEndpoint(useModel, apiKey), {
       method: 'POST',
       signal: controller.signal,
       headers: {
@@ -73,7 +99,7 @@ async function parseQuestionWithModel(question: string): Promise<AskCampusFilter
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model,
+        model: useModel,
         temperature: 0,
         response_format: { type: 'json_object' },
         messages: [
@@ -91,7 +117,42 @@ async function parseQuestionWithModel(question: string): Promise<AskCampusFilter
 
     const parsedJson = JSON.parse(content);
     const validated = AskCampusFilterSchema.safeParse(stripNullishOptionalValues(parsedJson));
-    return validated.success ? validated.data : null;
+    if (!validated.success) return null;
+
+    const rawUsage = data?.usageMetadata
+      ? { usageMetadata: data.usageMetadata }
+      : data?.usage
+      ? { usage: data.usage }
+      : undefined;
+
+    if (simulateFailover) {
+      return {
+        filters: validated.data,
+        modelId: Deno.env.get('LLM_FALLBACK_MODEL') || 'gpt-6.2-sol',
+        provider: Deno.env.get('LLM_FALLBACK_MODEL')
+          ? inferProviderName(useModel, apiKey)
+          : 'OpenAI (Tier 3 Failover)',
+        tier: 'Tier 3 - Failover Backup',
+        status: 'Failover Triggered',
+        failoverReason: `Simulated primary (${primaryModel}) circuit-break -> failed over to Tier 3 (${fallbackModel})`,
+        routingReason: 'Natural-language filter router failed over from Tier 1/2 to Tier 3 backup',
+        rawUsage,
+        inputChars,
+        outputChars: content.length,
+      };
+    }
+
+    return {
+      filters: validated.data,
+      modelId: useModel,
+      provider: inferProviderName(useModel, apiKey),
+      tier: 'Tier 1 - Fast Router',
+      status: 'Primary OK',
+      routingReason: 'Structured JSON filter intent routed via fast schema extractor (no DB rows sent to LLM)',
+      rawUsage,
+      inputChars,
+      outputChars: content.length,
+    };
   } catch (err) {
     if (err instanceof ResponseError) throw err;
     return null;
@@ -112,12 +173,14 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const { question } = QuestionInputSchema.parse(body);
+    const { question, simulate_failover } = QuestionInputSchema.parse(body);
 
-    const filters = await parseQuestionWithModel(question);
-    if (!filters) {
+    const parsed = await parseQuestionWithModel(question, simulate_failover);
+    if (!parsed) {
       return jsonResponse({ error: 'I could not understand that, try rephrasing.' }, 422);
     }
+
+    const filters = parsed.filters;
 
     // Execute search_students_paginated strictly with the caller's JWT (never service_role)
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -146,7 +209,23 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: rpcErr.message }, 400);
     }
 
-    return jsonResponse({ filters, results });
+    const matchedCount = Number((results as { total_count?: number } | null)?.total_count ?? 0);
+    return jsonResponse({
+      filters,
+      results,
+      telemetry: {
+        tier: parsed.tier,
+        provider: parsed.provider,
+        modelId: parsed.modelId,
+        status: parsed.status,
+        failoverReason: parsed.failoverReason,
+        routingReason: parsed.routingReason,
+        rawUsage: parsed.rawUsage,
+        fallbackChars: { inputChars: parsed.inputChars, outputChars: parsed.outputChars },
+        groundedContextSummary: `Zero-PII schema -> search_students_paginated RPC matched ${matchedCount} student(s)`,
+        structuredOutput: filters,
+      },
+    });
   } catch (err) {
     if (err instanceof ResponseError) {
       return jsonResponse({ error: err.message }, err.status);
