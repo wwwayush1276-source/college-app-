@@ -701,7 +701,7 @@ export const StudentDirectoryPage: React.FC = () => {
               aria-label="Search students by name, roll number, or email"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search 10,000+ students by name, roll number, or email…"
+              placeholder="Search students by name, roll number, or email…"
               className="w-full pl-9 pr-3 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
             />
           </div>

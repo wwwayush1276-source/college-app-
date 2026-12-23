@@ -95,6 +95,13 @@ Public demo accounts and shared credentials have been retired. Provision all col
   - `supabase/functions/ai-router/` — server-side router with Zod input/output validation, per-user rate limiting, provider failover, and deterministic fallback templates.
   - `src/components/portals/AttendanceEarlyWarningCard.tsx` and the `Ask Campus` intent filter in `src/pages/StudentDirectoryPage.tsx` (consuming `ai-router`).
   - Judge Mode AI telemetry (`src/lib/aiTelemetry.ts`, `src/context/AITelemetryContext.tsx`, `src/components/AIInspectorDrawer.tsx`) and Stitch Canvas UI exploration (`projects/6462073588343092238`) used for header and switcher UX refinements.
-- **Built Before Redstone Rush:**
+- **Built Before Redstone Rush (Baseline):**
+  Everything in this repository as of the baseline tag was built prior to the Redstone Rush finale on **9 Jan 2027**. New features will be built on the day of the event and documented separately in the **Built during Redstone Rush** section below.
   - Multi-tenant database schema & RLS policies (`supabase/migrations/0001`–`0011`), dynamic college theme engine (`src/theme/`, `CollegeThemeContext`, `TenantShell`), Student/Faculty/College Admin/Super Admin portals, courses/grades/fees/attendance/timetable/notices/campus map CRUD workflows, and `scripts/seed_10k.mjs`.
-  - **Added/Hardened During Redstone Rush:** `ai-router` server-side prompt isolation and fallback guarantees, atomic `complete-password-change` (`app_metadata.must_change_password`), `0012_college_requests_pending_slug_idx.sql`, CSV trigger-field/formula-injection hardening, `ALLOW_PLATFORM_WIPE` & slug-confirmed deletion guards, accessibility & focus-trap improvements, and GitHub Actions CI.
+  - **Hardened before the event (baseline):** `ai-router` server-side prompt isolation and fallback guarantees, atomic `complete-password-change` (`app_metadata.must_change_password`), `0012_college_requests_pending_slug_idx.sql`, CSV trigger-field/formula-injection hardening, `ALLOW_PLATFORM_WIPE` & slug-confirmed deletion guards, accessibility & focus-trap improvements, and GitHub Actions CI.
+
+---
+
+## Built during Redstone Rush
+
+<!-- Remains empty until features are built during the Redstone Rush finale on 9 Jan 2027 -->
