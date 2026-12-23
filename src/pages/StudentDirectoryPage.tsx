@@ -100,7 +100,8 @@ export const StudentDirectoryPage: React.FC = () => {
   const [csvReport, setCsvReport] = useState<{
     submitted: number;
     inserted: number;
-    skippedOrInvalid: number;
+    duplicates_skipped: number;
+    invalid: number;
     errors: Array<{ row: number; message: string }>;
   } | null>(null);
 
@@ -1210,15 +1211,25 @@ export const StudentDirectoryPage: React.FC = () => {
             )}
 
             {csvReport && (
-              <div className="p-3.5 rounded-xl border cos-alert-success text-xs space-y-1">
+              <div className="p-3.5 rounded-xl border cos-alert-success text-xs space-y-1.5">
                 <div className="font-bold cos-success-text flex items-center gap-1.5">
                   <Sparkles className="h-4 w-4" /> Import Complete & Audited
                 </div>
                 <div>
                   Submitted: <strong>{csvReport.submitted}</strong> • Inserted:{' '}
-                  <strong>{csvReport.inserted}</strong> • Skipped/Invalid:{' '}
-                  <strong>{csvReport.skippedOrInvalid}</strong>
+                  <strong>{csvReport.inserted}</strong> • Duplicates Skipped:{' '}
+                  <strong>{csvReport.duplicates_skipped}</strong> • Invalid:{' '}
+                  <strong>{csvReport.invalid}</strong>
                 </div>
+                {csvReport.errors.length > 0 && (
+                  <div className="pt-1 space-y-0.5 cos-warning-text">
+                    {csvReport.errors.slice(0, 5).map((e, i) => (
+                      <div key={i}>
+                        Row {e.row}: {e.message}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

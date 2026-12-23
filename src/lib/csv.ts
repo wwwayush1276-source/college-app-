@@ -60,7 +60,7 @@ export function parseCsvText(csvText: string): Array<Record<string, string>> {
   });
 }
 
-export const SAMPLE_STUDENT_CSV = `roll_number,full_name,email,branch,semester,enrollment_year,cgpa,attendance_pct,fee_status,status
-AIT-2026-99001,Maya Lin,maya.lin.99001@aether.edu,Computer Science,1,2026,3.90,98.0,paid,active
-AIT-2026-99002,Karan Verma,karan.verma.99002@aether.edu,Artificial Intelligence,1,2026,3.75,92.5,paid,active
-AIT-2026-99003,Nadia Moreau,nadia.moreau.99003@aether.edu,Robotics,3,2025,3.82,95.0,partial,active`;
+export const SAMPLE_STUDENT_CSV = `roll_number,full_name,email,branch,semester,enrollment_year,cgpa,status
+AIT-2026-99001,Maya Lin,maya.lin.99001@aether.edu,Computer Science,1,2026,3.90,active
+AIT-2026-99002,Karan Verma,karan.verma.99002@aether.edu,Artificial Intelligence,1,2026,3.75,active
+AIT-2026-99003,Nadia Moreau,nadia.moreau.99003@aether.edu,Robotics,3,2025,3.82,active`;

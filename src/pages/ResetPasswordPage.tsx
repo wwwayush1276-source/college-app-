@@ -112,23 +112,34 @@ export const ResetPasswordPage: React.FC = () => {
     const { data: sessionData } = await supabase.auth.getSession();
     const needsFlagClear = Boolean(sessionData.session?.user?.app_metadata?.must_change_password);
 
-    const { error } = await supabase.auth.updateUser({
-      password: parsed.data.password,
-    });
-
-    if (error) {
-      setSubmitting(false);
-      setErrMsg(error.message);
-      return;
-    }
-
     if (needsFlagClear) {
       const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
-        body: {},
+        body: { new_password: parsed.data.password },
       });
       if (clrErr || clrData?.error) {
+        let msg = clrData?.error ?? clrErr?.message ?? 'Unable to update password.';
+        const ctx = (clrErr as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+        if (!clrData?.error && ctx && typeof ctx.json === 'function') {
+          try {
+            const errBody = await ctx.json();
+            if (errBody?.error) msg = errBody.error;
+          } catch {
+            // ignore parse failure
+          }
+        }
         setSubmitting(false);
-        setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password reset, but failed to clear first-login flag.');
+        setErrMsg(msg);
+        return;
+      }
+      await supabase.auth.refreshSession();
+    } else {
+      const { error } = await supabase.auth.updateUser({
+        password: parsed.data.password,
+      });
+
+      if (error) {
+        setSubmitting(false);
+        setErrMsg(error.message);
         return;
       }
     }

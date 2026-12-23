@@ -49,7 +49,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Missing Supabase server configuration' }, 500);
     }
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    }
     const input = RequestCollegeSchema.parse(body);
 
     // Honeypot check: silently succeed without inserting or emailing
@@ -75,7 +80,8 @@ Deno.serve(async (req) => {
       .gte('created_at', oneHourAgo);
 
     if (emailCountErr) {
-      return jsonResponse({ error: emailCountErr.message }, 500);
+      console.error('request-college emailCountErr:', emailCountErr);
+      return jsonResponse({ error: 'Unable to validate request limit right now.' }, 500);
     }
     if ((emailCount ?? 0) >= 3) {
       return jsonResponse({ error: 'Too many requests from this email. Please try again later.' }, 429);
@@ -89,11 +95,32 @@ Deno.serve(async (req) => {
         .gte('created_at', oneHourAgo);
 
       if (ipCountErr) {
-        return jsonResponse({ error: ipCountErr.message }, 500);
+        console.error('request-college ipCountErr:', ipCountErr);
+        return jsonResponse({ error: 'Unable to validate request limit right now.' }, 500);
       }
       if ((ipCount ?? 0) >= 3) {
         return jsonResponse({ error: 'Too many requests from this IP address. Please try again later.' }, 429);
       }
+    }
+
+    // Check slug availability across existing colleges and pending requests before insert
+    const [{ data: existingCollege, error: colLookupErr }, { data: pendingRequest, error: reqLookupErr }] =
+      await Promise.all([
+        adminClient.from('colleges').select('id').eq('slug', input.slug).maybeSingle(),
+        adminClient
+          .from('college_requests')
+          .select('id')
+          .eq('slug', input.slug)
+          .eq('status', 'pending')
+          .maybeSingle(),
+      ]);
+
+    if (colLookupErr || reqLookupErr) {
+      console.error('request-college slug lookup error:', colLookupErr ?? reqLookupErr);
+      return jsonResponse({ error: 'Unable to verify college slug availability.' }, 500);
+    }
+    if (existingCollege || pendingRequest) {
+      return jsonResponse({ error: 'That college slug is already taken' }, 409);
     }
 
     const { data: requestRow, error: insErr } = await adminClient
@@ -115,7 +142,11 @@ Deno.serve(async (req) => {
       .single();
 
     if (insErr) {
-      return jsonResponse({ error: insErr.message }, 400);
+      console.error('request-college insert error:', insErr);
+      if (insErr.code === '23505') {
+        return jsonResponse({ error: 'That college slug is already taken' }, 409);
+      }
+      return jsonResponse({ error: 'Unable to submit college request.' }, 400);
     }
 
     let emailSent = false;
@@ -158,6 +189,6 @@ Deno.serve(async (req) => {
     if (err instanceof z.ZodError) {
       return jsonResponse({ error: err.issues[0]?.message ?? 'Invalid request fields', details: err.flatten() }, 400);
     }
-    return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error' }, 500);
+    return jsonResponse({ error: 'Unexpected server error' }, 500);
   }
 });

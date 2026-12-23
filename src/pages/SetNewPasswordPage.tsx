@@ -28,25 +28,26 @@ export const SetNewPasswordPage: React.FC = () => {
     }
 
     setSubmitting(true);
-    const { error } = await supabase.auth.updateUser({
-      password: parsed.data.password,
+    const { data: fnData, error: fnErr } = await supabase.functions.invoke('complete-password-change', {
+      body: { new_password: parsed.data.password },
     });
-
-    if (error) {
+    if (fnErr || fnData?.error) {
+      let msg = fnData?.error ?? fnErr?.message ?? 'Unable to update password.';
+      const ctx = (fnErr as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+      if (!fnData?.error && ctx && typeof ctx.json === 'function') {
+        try {
+          const errBody = await ctx.json();
+          if (errBody?.error) msg = errBody.error;
+        } catch {
+          // ignore parse failure
+        }
+      }
       setSubmitting(false);
-      setErrMsg(error.message);
+      setErrMsg(msg);
       return;
     }
 
-    const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
-      body: {},
-    });
-    if (clrErr || clrData?.error) {
-      setSubmitting(false);
-      setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password saved, but failed to finalize account state.');
-      return;
-    }
-
+    await supabase.auth.refreshSession();
     await refreshUser();
     setSubmitting(false);
 

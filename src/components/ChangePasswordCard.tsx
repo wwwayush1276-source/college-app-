@@ -54,25 +54,36 @@ export const ChangePasswordCard: React.FC<{
       return;
     }
 
-    const { error } = await supabase.auth.updateUser({
-      password: parsed.data.password,
-    });
-    if (error) {
-      setSaving(false);
-      setErrMsg(error.message);
-      return;
-    }
-
     if (mustChangePassword) {
       const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
-        body: {},
+        body: { new_password: parsed.data.password },
       });
       if (clrErr || clrData?.error) {
+        let msg = clrData?.error ?? clrErr?.message ?? 'Unable to update password.';
+        const ctx = (clrErr as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+        if (!clrData?.error && ctx && typeof ctx.json === 'function') {
+          try {
+            const errBody = await ctx.json();
+            if (errBody?.error) msg = errBody.error;
+          } catch {
+            // ignore parse failure
+          }
+        }
         setSaving(false);
-        setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password changed, but failed to clear first-login flag.');
+        setErrMsg(msg);
         return;
       }
+      await supabase.auth.refreshSession();
       await refreshUser();
+    } else {
+      const { error } = await supabase.auth.updateUser({
+        password: parsed.data.password,
+      });
+      if (error) {
+        setSaving(false);
+        setErrMsg(error.message);
+        return;
+      }
     }
     setSaving(false);
     setCurrentPassword('');

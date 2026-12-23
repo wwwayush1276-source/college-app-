@@ -2,12 +2,13 @@ import { z } from 'https://esm.sh/zod@3.24.2';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { requireAuth, ResponseError } from '../_shared/auth.ts';
 import { isReservedSlug } from '../_shared/reservedSlugs.ts';
+import { PasswordSchema } from '../_shared/password.ts';
 
 const CreateStudentSchema = z.object({
   action: z.literal('create_student'),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
-  password: z.string().min(10).max(72).optional(),
+  password: PasswordSchema.optional(),
   roll_number: z.string().trim().min(3).max(32),
   branch: z.string().trim().min(2).max(80),
   enrollment_year: z.coerce.number().int().min(1990).max(2100),
@@ -19,7 +20,7 @@ const CreateFacultySchema = z.object({
   action: z.literal('create_faculty'),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
-  password: z.string().min(10).max(72),
+  password: PasswordSchema,
   department: z.string().trim().min(2).max(80),
 });
 
@@ -42,7 +43,7 @@ const OnboardCollegeSchema = z.object({
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
   admin_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().email().max(160),
-  admin_password: z.string().min(10).max(72),
+  admin_password: PasswordSchema,
 });
 
 const ToggleTenantStatusSchema = z.object({
@@ -123,7 +124,12 @@ Deno.serve(async (req) => {
 
   try {
     const auth = await requireAuth(req);
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    }
 
     if (body?.action === 'create_student') {
       if (auth.role !== 'college_admin' || !auth.collegeId) {
@@ -155,8 +161,9 @@ Deno.serve(async (req) => {
           department: input.branch,
         });
         if (profErr) {
+          console.error('create_student profile error:', profErr);
           await auth.adminClient.auth.admin.deleteUser(userId);
-          return jsonResponse({ error: profErr.message }, 400);
+          return jsonResponse({ error: 'Failed to create student profile.' }, 400);
         }
       }
 
@@ -176,8 +183,12 @@ Deno.serve(async (req) => {
         .single();
 
       if (stuErr) {
+        console.error('create_student insert error:', stuErr);
         if (userId) await auth.adminClient.auth.admin.deleteUser(userId);
-        return jsonResponse({ error: stuErr.message }, 400);
+        if (stuErr.code === '23505') {
+          return jsonResponse({ error: 'A student with that roll number or email already exists.' }, 409);
+        }
+        return jsonResponse({ error: 'Failed to create student record.' }, 400);
       }
 
       await auth.adminClient.from('audit_logs').insert({
@@ -209,7 +220,8 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (fetchErr || !student) {
-        return jsonResponse({ error: fetchErr?.message ?? 'Student not found in your college' }, 404);
+        if (fetchErr) console.error('delete_student fetch error:', fetchErr);
+        return jsonResponse({ error: 'Student not found in your college' }, 404);
       }
 
       const { error: delErr } = await auth.adminClient
@@ -219,7 +231,8 @@ Deno.serve(async (req) => {
         .eq('college_id', auth.collegeId);
 
       if (delErr) {
-        return jsonResponse({ error: delErr.message }, 400);
+        console.error('delete_student error:', delErr);
+        return jsonResponse({ error: 'Failed to delete student record.' }, 400);
       }
 
       if (student.user_id) {
@@ -275,8 +288,9 @@ Deno.serve(async (req) => {
         .single();
 
       if (profErr) {
+        console.error('create_faculty profile error:', profErr);
         await auth.adminClient.auth.admin.deleteUser(createdUser.user.id);
-        return jsonResponse({ error: profErr.message }, 400);
+        return jsonResponse({ error: 'Failed to create faculty profile.' }, 400);
       }
 
       await auth.adminClient.from('audit_logs').insert({
@@ -301,6 +315,30 @@ Deno.serve(async (req) => {
       const input = OnboardCollegeSchema.parse(body);
       const palette = PRESET_PALETTES[input.layout_preset];
 
+      // Verify slug does not exist in colleges or another pending college_requests row
+      let pendingQuery = auth.adminClient
+        .from('college_requests')
+        .select('id')
+        .eq('slug', input.slug)
+        .eq('status', 'pending');
+      if (input.request_id) {
+        pendingQuery = pendingQuery.neq('id', input.request_id);
+      }
+
+      const [{ data: existingCollege, error: colLookupErr }, { data: otherPending, error: reqLookupErr }] =
+        await Promise.all([
+          auth.adminClient.from('colleges').select('id').eq('slug', input.slug).maybeSingle(),
+          pendingQuery.maybeSingle(),
+        ]);
+
+      if (colLookupErr || reqLookupErr) {
+        console.error('onboard_college slug lookup failed:', colLookupErr ?? reqLookupErr);
+        return jsonResponse({ error: 'Unable to validate college slug availability.' }, 500);
+      }
+      if (existingCollege || otherPending) {
+        return jsonResponse({ error: 'That college slug is already taken' }, 409);
+      }
+
       const { data: college, error: collegeErr } = await auth.adminClient
         .from('colleges')
         .insert({
@@ -319,7 +357,11 @@ Deno.serve(async (req) => {
         .single();
 
       if (collegeErr || !college) {
-        return jsonResponse({ error: collegeErr?.message ?? 'Failed to create college' }, 400);
+        console.error('onboard_college insert failed:', collegeErr);
+        if (collegeErr?.code === '23505') {
+          return jsonResponse({ error: 'That college slug is already taken' }, 409);
+        }
+        return jsonResponse({ error: 'Failed to create college.' }, 400);
       }
 
       const { data: adminUser, error: userErr } = await auth.adminClient.auth.admin.createUser({
@@ -350,18 +392,20 @@ Deno.serve(async (req) => {
       });
 
       if (profErr) {
+        console.error('onboard_college profile insert failed:', profErr);
         await auth.adminClient.auth.admin.deleteUser(adminUser.user.id);
         await auth.adminClient.from('colleges').delete().eq('id', college.id);
-        return jsonResponse({ error: profErr.message }, 400);
+        return jsonResponse({ error: 'Failed to create College Admin profile.' }, 400);
       }
 
       if (input.request_id) {
         const { error: reqErr } = await auth.adminClient
           .from('college_requests')
-          .update({ status: 'approved' })
+          .update({ status: 'approved', slug: input.slug })
           .eq('id', input.request_id);
         if (reqErr) {
-          return jsonResponse({ error: `College created, but failed to mark request approved: ${reqErr.message}` }, 500);
+          console.error('onboard_college request update failed:', reqErr);
+          return jsonResponse({ error: 'College created, but failed to update approval request.' }, 500);
         }
       }
 
@@ -393,7 +437,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (updErr) {
-        return jsonResponse({ error: updErr.message }, 400);
+        console.error('toggle_tenant_status error:', updErr);
+        return jsonResponse({ error: 'Failed to update college status.' }, 400);
       }
 
       await auth.adminClient.from('audit_logs').insert({
@@ -424,7 +469,8 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (fetchErr || !college) {
-        return jsonResponse({ error: fetchErr?.message ?? 'College not found' }, 404);
+        if (fetchErr) console.error('delete_college fetch error:', fetchErr);
+        return jsonResponse({ error: 'College not found' }, 404);
       }
 
       if (input.confirm !== `${college.slug}:${input.request_id}`) {
@@ -453,7 +499,8 @@ Deno.serve(async (req) => {
         .eq('id', college.id);
 
       if (delErr) {
-        return jsonResponse({ error: delErr.message }, 400);
+        console.error('delete_college error:', delErr);
+        return jsonResponse({ error: 'Failed to delete college.' }, 400);
       }
 
       let deletedAuthUsers = 0;
@@ -511,9 +558,10 @@ Deno.serve(async (req) => {
         auth.adminClient.from('students').select('user_id').not('user_id', 'is', null),
       ]);
 
-      if (reqCountErr) return jsonResponse({ error: reqCountErr.message }, 400);
-      if (colCountErr) return jsonResponse({ error: colCountErr.message }, 400);
-      if (spErr) return jsonResponse({ error: spErr.message }, 400);
+      if (reqCountErr || colCountErr || spErr) {
+        console.error('clear_all_registrations precheck error:', reqCountErr ?? colCountErr ?? spErr);
+        return jsonResponse({ error: 'Unable to prepare platform cleanup.' }, 500);
+      }
 
       // Strictly preserve the caller and every super_admin account; collect UUIDs only (zero PII).
       const superAdminIds = new Set<string>([
@@ -536,7 +584,10 @@ Deno.serve(async (req) => {
           page,
           perPage,
         });
-        if (listErr) return jsonResponse({ error: listErr.message }, 400);
+        if (listErr) {
+          console.error('clear_all_registrations listUsers error:', listErr);
+          return jsonResponse({ error: 'Unable to enumerate tenant accounts.' }, 500);
+        }
         const batch = usersPage?.users ?? [];
         for (const u of batch) {
           const uRole = (u.app_metadata?.role as string | undefined) ?? '';
@@ -552,13 +603,19 @@ Deno.serve(async (req) => {
         .from('college_requests')
         .delete()
         .not('id', 'is', null);
-      if (delReqErr) return jsonResponse({ error: delReqErr.message }, 400);
+      if (delReqErr) {
+        console.error('clear_all_registrations delete requests error:', delReqErr);
+        return jsonResponse({ error: 'Failed to clear college requests.' }, 400);
+      }
 
       const { error: delColErr } = await auth.adminClient
         .from('colleges')
         .delete()
         .not('id', 'is', null);
-      if (delColErr) return jsonResponse({ error: delColErr.message }, 400);
+      if (delColErr) {
+        console.error('clear_all_registrations delete colleges error:', delColErr);
+        return jsonResponse({ error: 'Failed to clear colleges.' }, 400);
+      }
 
       const idsToDelete = Array.from(deleteUserIds);
       let deletedAuthUsers = 0;
@@ -606,6 +663,6 @@ Deno.serve(async (req) => {
     if (err instanceof z.ZodError) {
       return jsonResponse({ error: err.issues[0]?.message ?? 'Validation failed', details: err.flatten() }, 400);
     }
-    return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error' }, 500);
+    return jsonResponse({ error: 'Unexpected server error' }, 500);
   }
 });

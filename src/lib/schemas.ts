@@ -31,8 +31,6 @@ export const StudentCsvRowSchema = z.object({
   semester: z.coerce.number().int().min(1).max(12).default(1),
   enrollment_year: z.coerce.number().int().min(1990).max(2100).default(2026),
   cgpa: z.coerce.number().min(0).max(4).default(0),
-  attendance_pct: z.coerce.number().min(0).max(100).default(100),
-  fee_status: z.enum(['paid', 'pending', 'partial', 'overdue']).default('paid'),
   status: z.enum(['active', 'probation', 'graduated', 'leave']).default('active'),
   phone: z.string().trim().max(32).optional(),
   guardian_name: z.string().trim().max(120).optional(),

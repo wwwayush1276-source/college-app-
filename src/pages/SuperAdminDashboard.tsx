@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { OnboardCollegeSchema } from '../lib/schemas';
+import { CollegeSlugSchema, OnboardCollegeSchema } from '../lib/schemas';
 import { ChangePasswordCard } from '../components/ChangePasswordCard';
 import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -66,6 +66,9 @@ export const SuperAdminDashboard: React.FC = () => {
   const [deletingCollege, setDeletingCollege] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
+  const [editedSlugs, setEditedSlugs] = useState<Record<string, string>>({});
+  const [requestErrors, setRequestErrors] = useState<Record<string, string>>({});
+  const [approvingRequestId, setApprovingRequestId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     slug: '',
@@ -199,6 +202,23 @@ export const SuperAdminDashboard: React.FC = () => {
   const handleApproveRequest = async (req: CollegeRequestRow) => {
     setFormErr(null);
     setSuccessMsg(null);
+    setRequestErrors((prev) => {
+      const next = { ...prev };
+      delete next[req.id];
+      return next;
+    });
+
+    const candidateSlug = (editedSlugs[req.id] ?? req.slug).trim().toLowerCase();
+    const slugCheck = CollegeSlugSchema.safeParse(candidateSlug);
+    if (!slugCheck.success) {
+      setRequestErrors((prev) => ({
+        ...prev,
+        [req.id]: slugCheck.error.issues[0]?.message ?? 'Invalid college slug',
+      }));
+      return;
+    }
+
+    setApprovingRequestId(req.id);
     const bytes = new Uint8Array(12);
     crypto.getRandomValues(bytes);
     const tempPassword = `Cos!${Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12)}9A`;
@@ -206,7 +226,7 @@ export const SuperAdminDashboard: React.FC = () => {
       body: {
         action: 'onboard_college',
         request_id: req.id,
-        slug: req.slug,
+        slug: slugCheck.data,
         name: req.college_name,
         short_name: req.short_name,
         tagline: req.tagline,
@@ -217,14 +237,16 @@ export const SuperAdminDashboard: React.FC = () => {
         admin_password: tempPassword,
       },
     });
+    setApprovingRequestId(null);
 
     if (error || data?.error) {
-      setFormErr(await extractEdgeFnError(data, error, 'Approval onboarding failed'));
+      const msg = await extractEdgeFnError(data, error, 'Approval onboarding failed');
+      setRequestErrors((prev) => ({ ...prev, [req.id]: msg }));
       return;
     }
 
     setSuccessMsg(
-      `Approved "${req.college_name}"! Temporary admin password for ${req.requester_email} (shown once): ${tempPassword}`
+      `Approved "${req.college_name}" (/${slugCheck.data})! Temporary admin password for ${req.requester_email} (shown once): ${tempPassword}`
     );
     await loadData();
   };
@@ -385,36 +407,68 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
             </div>
             <div className="divide-y cos-border">
-              {requests.map((req) => (
-                <div key={req.id} className="p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-bold text-sm">
-                      {req.college_name}{' '}
-                      <span className="font-mono-code font-normal cos-text-muted">(/{req.slug})</span>
+              {requests.map((req) => {
+                const draftSlug = editedSlugs[req.id] ?? req.slug;
+                const reqErr = requestErrors[req.id];
+                return (
+                  <div key={req.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="font-bold text-sm">{req.college_name}</div>
+                        <div className="cos-text-muted">
+                          Requester: <strong>{req.requester_name}</strong> ({req.requester_email}) • Preset: {req.layout_preset}
+                        </div>
+                        {req.notes && <div className="cos-text-muted italic">&ldquo;{req.notes}&rdquo;</div>}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5">
+                          <span className="cos-text-muted font-medium">Slug:</span>
+                          <input
+                            type="text"
+                            aria-label={`Edit slug for ${req.college_name}`}
+                            value={draftSlug}
+                            onChange={(e) => {
+                              const nextSlug = e.target.value.toLowerCase();
+                              setEditedSlugs((prev) => ({ ...prev, [req.id]: nextSlug }));
+                              if (reqErr) {
+                                setRequestErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next[req.id];
+                                  return next;
+                                });
+                              }
+                            }}
+                            className="w-44 px-2.5 py-1.5 rounded-lg cos-surface-muted border cos-border text-xs font-mono-code"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={approvingRequestId === req.id}
+                          onClick={() => handleApproveRequest(req)}
+                          className="px-3 py-1.5 rounded-lg cos-secondary-bg font-semibold cursor-pointer disabled:opacity-60"
+                        >
+                          {approvingRequestId === req.id ? 'Approving…' : 'Approve & Onboard'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={approvingRequestId === req.id}
+                          onClick={() => handleRejectRequest(req)}
+                          className="px-3 py-1.5 rounded-lg border cos-border cos-danger-text font-semibold cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
                     </div>
-                    <div className="cos-text-muted">
-                      Requester: <strong>{req.requester_name}</strong> ({req.requester_email}) • Preset: {req.layout_preset}
-                    </div>
-                    {req.notes && <div className="cos-text-muted italic">&ldquo;{req.notes}&rdquo;</div>}
+
+                    {reqErr && (
+                      <div role="alert" className="p-2.5 rounded-lg border cos-alert-danger text-xs font-medium">
+                        {reqErr}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleApproveRequest(req)}
-                      className="px-3 py-1.5 rounded-lg cos-secondary-bg font-semibold cursor-pointer"
-                    >
-                      Approve &amp; Onboard
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRejectRequest(req)}
-                      className="px-3 py-1.5 rounded-lg border cos-border cos-danger-text font-semibold cursor-pointer"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
