@@ -523,7 +523,14 @@ export const SuperAdminDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y cos-border">
-                {tenants.map((t) => {
+                {tenants.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-xs cos-text-muted">
+                      No colleges registered yet. Click <strong>Onboard College</strong> above to create one.
+                    </td>
+                  </tr>
+                ) : (
+                  tenants.map((t) => {
                   const st = stats[t.id];
                   return (
                     <tr key={t.id} className="hover:opacity-90">
@@ -576,7 +583,8 @@ export const SuperAdminDashboard: React.FC = () => {
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
