@@ -144,59 +144,89 @@ export const NoticesEventsPage: React.FC = () => {
 
       {showCreate && (
         <form onSubmit={handlePublish} className="cos-card p-5 space-y-4">
-          {errMsg && <div className="text-xs cos-danger-text">{errMsg}</div>}
+          {errMsg && <div role="alert" className="text-xs cos-danger-text">{errMsg}</div>}
           <div className="grid sm:grid-cols-4 gap-3">
-            <select
-              aria-label="Notice type"
-              value={form.kind}
-              onChange={(e) => setForm({ ...form, kind: e.target.value as NoticeKind })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              <option value="notice">Official Notice</option>
-              <option value="event">Campus Event</option>
-              <option value="announcement">Announcement</option>
-              <option value="important_info">Important Info</option>
-            </select>
-            <input
-              required
-              aria-label="Notice title"
-              placeholder="Title"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              required
-              aria-label="Notice category"
-              placeholder="Category (e.g. Exams, Cultural)"
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <textarea
-              required
-              rows={3}
-              aria-label="Notice body"
-              placeholder="Detailed notice, event agenda, or campus instructions…"
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-              className="sm:col-span-4 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              type="datetime-local"
-              aria-label="Event date and time"
-              value={form.event_date}
-              onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              aria-label="Event location or venue"
-              placeholder="Location / Venue (optional)"
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <label className="flex items-center gap-2 text-xs px-2">
+            <div className="space-y-1">
+              <label htmlFor="notice-kind" className="block text-xs font-medium cos-text">
+                Type <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="notice-kind"
+                value={form.kind}
+                onChange={(e) => setForm({ ...form, kind: e.target.value as NoticeKind })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                <option value="notice">Official Notice</option>
+                <option value="event">Campus Event</option>
+                <option value="announcement">Announcement</option>
+                <option value="important_info">Important Info</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="notice-title" className="block text-xs font-medium cos-text">
+                Title <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="notice-title"
+                required
+                placeholder="e.g. End-Semester Exam Timetable Released"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="notice-category" className="block text-xs font-medium cos-text">
+                Category <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="notice-category"
+                required
+                placeholder="e.g. Examinations"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="sm:col-span-4 space-y-1">
+              <label htmlFor="notice-body" className="block text-xs font-medium cos-text">
+                Details <span className="cos-danger-text">*</span>
+              </label>
+              <textarea
+                id="notice-body"
+                required
+                rows={3}
+                placeholder="e.g. Exam halls and seating allocations are posted on the student portal."
+                value={form.body}
+                onChange={(e) => setForm({ ...form, body: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="notice-event-date" className="block text-xs font-medium cos-text">
+                Event Date &amp; Time
+              </label>
+              <input
+                id="notice-event-date"
+                type="datetime-local"
+                value={form.event_date}
+                onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="notice-location" className="block text-xs font-medium cos-text">
+                Location / Venue
+              </label>
+              <input
+                id="notice-location"
+                placeholder="e.g. Main Auditorium"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs px-2 self-end pb-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.is_pinned}
@@ -206,10 +236,10 @@ export const NoticesEventsPage: React.FC = () => {
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border cos-border text-xs">
+            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded border cos-border text-xs">
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded cos-primary-bg text-xs font-semibold cursor-pointer">
               Publish
             </button>
           </div>

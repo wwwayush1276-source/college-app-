@@ -189,55 +189,77 @@ export const GradesPage: React.FC = () => {
       </div>
 
       {role !== 'student' && (
-        <form onSubmit={handleSaveGrade} className="cos-card p-5 space-y-3">
+        <form onSubmit={handleSaveGrade} className="cos-card p-5 space-y-4">
           <div className="font-display font-bold text-sm flex items-center gap-2">
             <Plus className="h-4 w-4 cos-primary-text" /> Record / Update Grade
           </div>
-          {errMsg && <div className="text-xs cos-danger-text">{errMsg}</div>}
-          <div className="grid sm:grid-cols-5 gap-3">
-            <select
-              aria-label="Select course"
-              value={selectedCourseId}
-              onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Select student"
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              {enrolledStudents.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name} ({s.roll_number})
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              aria-label="Assessment title"
-              placeholder="Assessment Title"
-              value={assessmentTitle}
-              onChange={(e) => setAssessmentTitle(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.5"
-              aria-label="Numeric score"
-              value={score}
-              onChange={(e) => setScore(Number(e.target.value))}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <button type="submit" className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer">
+          {errMsg && <div role="alert" className="text-xs cos-danger-text">{errMsg}</div>}
+          <div className="grid sm:grid-cols-5 gap-3 items-end">
+            <div className="space-y-1">
+              <label htmlFor="grade-course" className="block text-xs font-medium cos-text">
+                Course <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="grade-course"
+                value={selectedCourseId}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="grade-student" className="block text-xs font-medium cos-text">
+                Student <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="grade-student"
+                value={studentId}
+                onChange={(e) => setStudentId(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                {enrolledStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.full_name} ({s.roll_number})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="grade-assessment" className="block text-xs font-medium cos-text">
+                Assessment Title <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="grade-assessment"
+                required
+                placeholder="e.g. Mid-Semester Exam"
+                value={assessmentTitle}
+                onChange={(e) => setAssessmentTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="grade-score" className="block text-xs font-medium cos-text">
+                Score (0–100) <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="grade-score"
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                required
+                placeholder="e.g. 88"
+                value={score}
+                onChange={(e) => setScore(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
+              />
+            </div>
+            <button type="submit" className="px-4 py-2 rounded cos-primary-bg text-xs font-semibold cursor-pointer">
               Save ({scoreToGrade(score).letter})
             </button>
           </div>

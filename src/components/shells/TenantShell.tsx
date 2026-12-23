@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ChevronDown,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Shield,
   SwitchCamera,
   X,
 } from 'lucide-react';
@@ -15,10 +15,136 @@ import { BrandMark } from '../BrandMark';
 import { AIInspectorTrigger } from '../AIInspectorDrawer';
 import { TENANT_NAV_ITEMS } from './navItems';
 
+type TenantNavItem = (typeof TENANT_NAV_ITEMS)[number];
+
 const ROLE_LABELS: Record<string, string> = {
   student: 'Student Portal',
   faculty: 'Faculty Workspace',
   college_admin: 'College Admin',
+};
+
+interface HorizontalTabRowProps {
+  items: TenantNavItem[];
+  basePrefix: string;
+  tone: 'on-primary' | 'surface';
+}
+
+const HorizontalTabRow: React.FC<HorizontalTabRowProps> = ({ items, basePrefix, tone }) => {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const location = useLocation();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const visibleItems = items.slice(0, 7);
+  const overflowItems = items.slice(7);
+  const hasActiveOverflow = overflowItems.some(
+    (item) => location.pathname === `${basePrefix}/${item.path}` || location.pathname.startsWith(`${basePrefix}/${item.path}/`)
+  );
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    const handleClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('mousedown', handleClick);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('mousedown', handleClick);
+    };
+  }, [moreOpen]);
+
+  return (
+    <nav className="hidden lg:block" aria-label="Primary Navigation">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-6">
+        {visibleItems.map((item) => (
+          <NavLink
+            key={item.path}
+            to={`${basePrefix}/${item.path}`}
+            className={({ isActive }) => {
+              const base = 'py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors';
+              if (tone === 'on-primary') {
+                return `${base} ${
+                  isActive
+                    ? 'cos-on-primary border-current font-semibold'
+                    : 'cos-on-primary opacity-80 border-transparent hover:opacity-100'
+                }`;
+              }
+              return `${base} ${
+                isActive
+                  ? 'cos-primary-text font-semibold'
+                  : 'cos-text-muted border-transparent hover:cos-text'
+              }`;
+            }}
+            style={({ isActive }) =>
+              tone === 'surface' && isActive ? { borderBottomColor: 'var(--cos-primary)' } : undefined
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+
+        {overflowItems.length > 0 && (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMoreOpen((prev) => !prev)}
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+              className={`inline-flex items-center gap-1 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                tone === 'on-primary'
+                  ? hasActiveOverflow
+                    ? 'cos-on-primary border-current font-semibold'
+                    : 'cos-on-primary opacity-80 border-transparent hover:opacity-100'
+                  : hasActiveOverflow
+                  ? 'cos-primary-text font-semibold'
+                  : 'cos-text-muted border-transparent hover:cos-text'
+              }`}
+              style={
+                tone === 'surface' && hasActiveOverflow
+                  ? { borderBottomColor: 'var(--cos-primary)' }
+                  : undefined
+              }
+            >
+              More
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {moreOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1 w-52 cos-surface cos-text border cos-border rounded shadow-lg py-1 z-40"
+              >
+                {overflowItems.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    role="menuitem"
+                    to={`${basePrefix}/${item.path}`}
+                    onClick={() => setMoreOpen(false)}
+                    className={({ isActive }) =>
+                      `block px-3.5 py-2 text-sm transition-colors ${
+                        isActive ? 'cos-primary-text cos-surface-muted font-semibold' : 'cos-text hover:cos-surface-muted'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </nav>
+  );
 };
 
 export const TenantShell: React.FC = () => {
@@ -66,15 +192,13 @@ export const TenantShell: React.FC = () => {
             <div className="flex items-center gap-3.5 min-w-0">
               <BrandMark tenant={tenant} size="md" />
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
-                    {tenant.name}
-                  </h1>
-                  <span className="hidden md:inline-flex items-center gap-1 text-[11px] uppercase tracking-widest px-2 py-0.5 rounded cos-header-pill">
-                    <Shield className="h-3 w-3" /> Classic Academic
-                  </span>
-                </div>
-                <p className="text-xs opacity-85 truncate">{tenant.tagline}</p>
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
+                  {tenant.name}
+                </h1>
+                <p className="text-xs opacity-85 truncate">
+                  {ROLE_LABELS[role] ?? role}
+                  {tenant.tagline ? ` · ${tenant.tagline}` : ''}
+                </p>
               </div>
             </div>
 
@@ -106,29 +230,9 @@ export const TenantShell: React.FC = () => {
             </div>
           </div>
 
-          <nav className="cos-header-nav-bar border-t" aria-label="Horizontal Academic Navigation">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 hidden lg:flex flex-wrap items-center gap-1 py-1.5">
-              {allowedItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={`${basePrefix}/${item.path}`}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap transition ${
-                        isActive
-                          ? 'cos-surface cos-text shadow-sm'
-                          : 'cos-on-primary opacity-85 hover:opacity-100 cos-header-pill'
-                      }`
-                    }
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </NavLink>
-                );
-              })}
-            </div>
-          </nav>
+          <div className="cos-header-nav-bar border-t">
+            <HorizontalTabRow items={allowedItems} basePrefix={basePrefix} tone="on-primary" />
+          </div>
         </header>
 
         {mobileOpen && (
@@ -162,74 +266,50 @@ export const TenantShell: React.FC = () => {
   }
 
   // =========================================================================
-  // PRESET C: MINIMALIST MOBILE-FIRST (High-Contrast Cards + Floating Pill Nav)
+  // PRESET C: MINIMALIST MOBILE-FIRST (High-Contrast Cards + Underlined Tab Nav)
   // =========================================================================
   if (preset === 'minimalist_light') {
     return (
-      <div className="min-h-screen cos-bg cos-text flex flex-col pb-20 lg:pb-8" data-shell-preset="minimalist_light">
-        <header className="px-4 sm:px-8 pt-4 pb-2 max-w-7xl w-full mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <BrandMark tenant={tenant} size="sm" />
-            <div className="min-w-0">
-              <div className="font-display font-bold text-sm sm:text-base truncate">{tenant.name}</div>
-              <div className="text-[11px] cos-text-muted truncate">{ROLE_LABELS[role]} • Minimalist</div>
+      <div className="min-h-screen cos-bg cos-text flex flex-col" data-shell-preset="minimalist_light">
+        <header className="cos-surface border-b cos-border">
+          <div className="px-4 sm:px-6 pt-3.5 pb-2.5 max-w-7xl w-full mx-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <BrandMark tenant={tenant} size="sm" />
+              <div className="min-w-0">
+                <div className="font-display font-bold text-sm sm:text-base truncate">{tenant.name}</div>
+                <div className="text-xs cos-text-muted truncate">{ROLE_LABELS[role] ?? role}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <AIInspectorTrigger compact />
+              <Link
+                to="/"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded cos-surface border cos-border hover:cos-surface-muted transition"
+              >
+                <SwitchCamera className="h-3.5 w-3.5" /> Switch
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded cos-surface border cos-border hover:cos-surface-muted transition cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Logout
+              </button>
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="lg:hidden p-2 rounded cos-surface border cos-border"
+                aria-label="Toggle menu"
+              >
+                {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <AIInspectorTrigger compact />
-            <Link
-              to="/"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full cos-surface border cos-border hover:cos-surface-muted transition"
-            >
-              <SwitchCamera className="h-3.5 w-3.5" /> Switch
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full cos-surface border cos-border hover:cos-surface-muted transition cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Logout
-            </button>
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 rounded-full cos-surface border cos-border"
-              aria-label="Toggle menu"
-            >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
+          <HorizontalTabRow items={allowedItems} basePrefix={basePrefix} tone="surface" />
         </header>
 
-        {/* Floating Pill Navigation Bar (Desktop & Tablet) */}
-        <div className="hidden lg:flex justify-center px-4 py-2 sticky top-3 z-30">
-          <nav
-            aria-label="Floating Pill Navigation"
-            className="cos-surface border cos-border rounded-full px-2 py-1.5 shadow-lg flex items-center gap-1 overflow-x-auto max-w-full"
-          >
-            {allowedItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.path}
-                  to={`${basePrefix}/${item.path}`}
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition ${
-                      isActive
-                        ? 'cos-primary-bg font-semibold shadow-sm'
-                        : 'cos-text-muted hover:cos-text hover:cos-surface-muted'
-                    }`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
-        </div>
-
         {mobileOpen && (
-          <div className="lg:hidden mx-4 mt-2 cos-card p-3 grid grid-cols-2 gap-1.5">
+          <div className="lg:hidden cos-surface border-b cos-border px-4 py-3 grid grid-cols-2 gap-1.5">
             {allowedItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -238,8 +318,8 @@ export const TenantShell: React.FC = () => {
                   to={`${basePrefix}/${item.path}`}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium ${
-                      isActive ? 'cos-primary-bg' : 'cos-text'
+                    `flex items-center gap-2 px-3 py-2 rounded text-xs font-medium ${
+                      isActive ? 'cos-primary-bg' : 'cos-text hover:cos-surface-muted'
                     }`
                   }
                 >
@@ -251,33 +331,9 @@ export const TenantShell: React.FC = () => {
           </div>
         )}
 
-        <main className="flex-1 px-4 sm:px-8 py-4 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 py-6 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
-
-        {/* Mobile Floating Bottom Pill Dock */}
-        <nav
-          aria-label="Mobile Pill Dock"
-          className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 cos-surface border cos-border rounded-full px-2 py-1.5 shadow-xl flex items-center gap-1 max-w-[94vw] overflow-x-auto"
-        >
-          {allowedItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={`${basePrefix}/${item.path}`}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap transition shrink-0 ${
-                    isActive ? 'cos-primary-bg font-semibold' : 'cos-text-muted'
-                  }`
-                }
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
       </div>
     );
   }
@@ -498,9 +554,8 @@ export const TenantShell: React.FC = () => {
         </div>
 
         {!sidebarCollapsed && (
-          <div className="mt-3 mb-2 px-2 py-1.5 rounded cos-surface-muted flex items-center justify-between text-[11px]">
+          <div className="mt-3 mb-2 px-2 py-1.5 rounded cos-surface-muted flex items-center justify-between text-xs">
             <span className="font-medium cos-text">{ROLE_LABELS[role]}</span>
-            <span className="font-mono-code cos-text-muted">Scoped</span>
           </div>
         )}
 

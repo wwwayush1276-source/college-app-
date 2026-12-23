@@ -95,7 +95,7 @@ td,
 .cos-border { border-color: var(--cos-border); }
 .cos-primary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
 .cos-primary-text { color: var(--cos-primary); }
-.cos-secondary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
+.cos-secondary-bg { background-color: var(--cos-secondary); color: var(--cos-on-primary); }
 .cos-on-primary { color: var(--cos-on-primary); }
 .cos-header-pill {
   background-color: color-mix(in srgb, var(--cos-on-primary) 14%, transparent);
@@ -105,8 +105,8 @@ td,
   background-color: color-mix(in srgb, #000000 16%, transparent);
   border-color: color-mix(in srgb, var(--cos-on-primary) 16%, transparent);
 }
-.cos-secondary-text { color: var(--cos-text-muted); }
-.cos-accent-text { color: var(--cos-primary); }
+.cos-secondary-text { color: var(--cos-secondary); }
+.cos-accent-text { color: var(--cos-accent); }
 
 .cos-success-text { color: var(--cos-success); }
 .cos-warning-text { color: var(--cos-warning); }

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Plus, ShieldCheck, Terminal } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { RequestCollegeSchema } from '../lib/schemas';
+import { useAuth } from '../contexts/AuthContext';
+import { useAITelemetry } from '../context/AITelemetryContext';
 import { applyTenantTheme } from '../theme/applyTheme';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
 import { BrandMark } from '../components/BrandMark';
@@ -33,6 +35,8 @@ const PLATFORM_CAPABILITIES = [
 ] as const;
 
 export const LandingPage: React.FC = () => {
+  const { user } = useAuth();
+  const { judgeMode } = useAITelemetry();
   const [tenants, setTenants] = useState<TenantBranding[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export const LandingPage: React.FC = () => {
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <AIInspectorTrigger compact />
+            {(Boolean(user) || judgeMode) && <AIInspectorTrigger compact />}
             <button
               type="button"
               onClick={() => {
@@ -201,7 +205,10 @@ export const LandingPage: React.FC = () => {
                       {isSuspended ? (
                         <span className="cos-text-muted">Portal suspended</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 cos-primary-text">
+                        <span
+                          className="inline-flex items-center gap-1.5"
+                          style={{ color: t.palette.primary }}
+                        >
                           Sign in
                           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                         </span>
@@ -215,6 +222,7 @@ export const LandingPage: React.FC = () => {
                     key={t.id}
                     aria-disabled="true"
                     className="px-4 sm:px-5 py-4 flex items-center justify-between gap-4 opacity-60 cursor-not-allowed"
+                    style={{ borderLeft: `3px solid ${t.palette.primary}` }}
                   >
                     {rowContent}
                   </div>
@@ -223,6 +231,7 @@ export const LandingPage: React.FC = () => {
                     key={t.id}
                     to={`/${t.slug}/login`}
                     className="group px-4 sm:px-5 py-4 flex items-center justify-between gap-4 hover:cos-surface-muted transition"
+                    style={{ borderLeft: `3px solid ${t.palette.primary}` }}
                   >
                     {rowContent}
                   </Link>

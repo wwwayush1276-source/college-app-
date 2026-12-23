@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTenant } from '../contexts/TenantContext';
 import { supabase } from '../lib/supabase';
+import { formatAuditAction, formatIstDateTime } from '../lib/formatters';
 import type { AuditLogEntry, AuditSeverity } from '../types/domain';
 
 const PAGE_SIZE = 25;
@@ -120,16 +121,18 @@ export const AuditLogsPage: React.FC = () => {
                       {log.severity}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono-code font-semibold">{log.action}</td>
+                  <td className="px-4 py-3 font-medium" title={log.action}>
+                    {formatAuditAction(log.action)}
+                  </td>
                   <td className="px-4 py-3">
-                    <div>{log.actor_email ?? 'anonymous'}</div>
+                    <div>{log.actor_email ?? 'Anonymous'}</div>
                     <div className="cos-text-muted">{log.actor_role}</div>
                   </td>
                   <td className="px-4 py-3 font-mono-code text-[11px] cos-text-muted max-w-xs truncate">
                     {JSON.stringify(log.metadata)}
                   </td>
-                  <td className="px-4 py-3 font-mono-code cos-text-muted whitespace-nowrap">
-                    {new Date(log.created_at).toLocaleString()}
+                  <td className="px-4 py-3 cos-tabular cos-text-muted whitespace-nowrap">
+                    {formatIstDateTime(log.created_at)}
                   </td>
                 </tr>
               ))}

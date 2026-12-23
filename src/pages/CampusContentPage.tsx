@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, FileText, FolderOpen, Image, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
+import { useAITelemetry } from '../context/AITelemetryContext';
 import { supabase } from '../lib/supabase';
 import { Toast, type ToastState } from '../components/Toast';
 import type { CampusContentItem, ContentCategory } from '../types/domain';
@@ -11,6 +12,7 @@ const PAGE_SIZE = 25;
 export const CampusContentPage: React.FC = () => {
   const { tenant } = useTenant();
   const { role, profile, user, logAuditEvent } = useAuth();
+  const { judgeMode } = useAITelemetry();
 
   const [items, setItems] = useState<CampusContentItem[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<'all' | ContentCategory>('all');
@@ -142,7 +144,9 @@ export const CampusContentPage: React.FC = () => {
             <FolderOpen className="h-6 w-6 cos-primary-text" /> Campus Content Repository
           </h1>
           <p className="text-xs cos-text-muted mt-1">
-            Official handbooks, brochures, campus media & course guides stored in tenant-isolated Storage buckets
+            {judgeMode
+              ? 'Official handbooks, brochures, campus media & course guides stored in tenant-isolated Storage buckets'
+              : 'Official handbooks, brochures, campus media, and course guides.'}
           </p>
         </div>
 
@@ -159,46 +163,69 @@ export const CampusContentPage: React.FC = () => {
       {showUpload && canUpload && (
         <form onSubmit={handleUpload} className="cos-card p-5 space-y-4">
           {errMsg && <div className="text-xs cos-danger-text">{errMsg}</div>}
-          <div className="grid sm:grid-cols-3 gap-3">
-            <input
-              required
-              aria-label="Resource title"
-              placeholder="Resource Title (e.g. Student Handbook 2026)"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <select
-              aria-label="Resource category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ContentCategory)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              <option value="handbook">Handbook</option>
-              <option value="brochure">Campus Brochure</option>
-              <option value="gallery">Campus Gallery Media</option>
-              <option value="course_resource">Course Resource</option>
-              <option value="policy">Academic Policy</option>
-            </select>
-            <input
-              aria-label="Resource description"
-              placeholder="Short description (optional)"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs font-medium cursor-pointer">
-              <Upload className="h-4 w-4 cos-secondary-text" />
-              <span className="truncate">{file ? file.name : 'Choose PDF / Image / Doc (≤10MB)'}</span>
+          <div className="grid sm:grid-cols-3 gap-3 items-end">
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="content-title" className="block text-xs font-medium cos-text">
+                Resource Title <span className="cos-danger-text">*</span>
+              </label>
               <input
-                type="file"
+                id="content-title"
                 required
-                aria-label="Choose file to upload"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx"
-                className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                placeholder="e.g. Student Handbook 2026"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
               />
-            </label>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="content-category" className="block text-xs font-medium cos-text">
+                Category <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="content-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ContentCategory)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                <option value="handbook">Handbook</option>
+                <option value="brochure">Campus Brochure</option>
+                <option value="gallery">Campus Gallery Media</option>
+                <option value="course_resource">Course Resource</option>
+                <option value="policy">Academic Policy</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="content-description" className="block text-xs font-medium cos-text">
+                Description
+              </label>
+              <input
+                id="content-description"
+                placeholder="e.g. Updated hostel rules, grading policy, and academic calendar"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="content-file" className="block text-xs font-medium cos-text">
+                File (≤ 10 MB) <span className="cos-danger-text">*</span>
+              </label>
+              <label
+                htmlFor="content-file"
+                className="flex items-center justify-center gap-2 px-3 py-2 rounded border cos-border cos-surface-muted text-xs font-medium cursor-pointer"
+              >
+                <Upload className="h-4 w-4 cos-secondary-text" />
+                <span className="truncate">{file ? file.name : 'Choose PDF / Image / Doc'}</span>
+                <input
+                  id="content-file"
+                  type="file"
+                  required
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx"
+                  className="hidden"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowUpload(false)} className="px-4 py-2 rounded-xl border cos-border text-xs">

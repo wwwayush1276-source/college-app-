@@ -577,34 +577,49 @@ export const CampusMapPage: React.FC = () => {
               <p className="text-[11px] cos-text-muted">
                 Click anywhere on the map to set coordinates or drag existing pins.
               </p>
-              <input
-                required
-                aria-label="Building name"
-                placeholder="Building Name (e.g. Turing Hall)"
-                value={pinForm.name}
-                onChange={(e) => setPinForm({ ...pinForm, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
-              />
-              <select
-                aria-label="Building category"
-                value={pinForm.category}
-                onChange={(e) => setPinForm({ ...pinForm, category: e.target.value as CampusMarkerCategory })}
-                className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <textarea
-                rows={2}
-                aria-label="Building description"
-                placeholder="Description / departments / hours"
-                value={pinForm.description}
-                onChange={(e) => setPinForm({ ...pinForm, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
-              />
+              <div className="space-y-1">
+                <label htmlFor="map-pin-name" className="block text-xs font-medium cos-text">
+                  Building Name <span className="cos-danger-text">*</span>
+                </label>
+                <input
+                  id="map-pin-name"
+                  required
+                  placeholder="e.g. Turing Hall"
+                  value={pinForm.name}
+                  onChange={(e) => setPinForm({ ...pinForm, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="map-pin-category" className="block text-xs font-medium cos-text">
+                  Category <span className="cos-danger-text">*</span>
+                </label>
+                <select
+                  id="map-pin-category"
+                  value={pinForm.category}
+                  onChange={(e) => setPinForm({ ...pinForm, category: e.target.value as CampusMarkerCategory })}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="map-pin-description" className="block text-xs font-medium cos-text">
+                  Description
+                </label>
+                <textarea
+                  id="map-pin-description"
+                  rows={2}
+                  placeholder="e.g. CSE labs and seminar rooms, open 8 AM–8 PM"
+                  value={pinForm.description}
+                  onChange={(e) => setPinForm({ ...pinForm, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+                />
+              </div>
               <div className="text-[11px] font-mono-code cos-text-muted">
                 Coords: {pinForm.lat.toFixed(5)}, {pinForm.lng.toFixed(5)}
               </div>
@@ -621,31 +636,46 @@ export const CampusMapPage: React.FC = () => {
               <p className="text-[11px] cos-text-muted">
                 Click 3+ points on the map to outline an area ({drawingPaths.length} points placed).
               </p>
-              <input
-                required
-                aria-label="Campus area label"
-                placeholder="Area Label (e.g. Hostel Zone)"
-                value={zoneForm.name}
-                onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
-              />
-              <div className="flex gap-2">
+              <div className="space-y-1">
+                <label htmlFor="map-zone-name" className="block text-xs font-medium cos-text">
+                  Area Label <span className="cos-danger-text">*</span>
+                </label>
                 <input
+                  id="map-zone-name"
                   required
-                  aria-label="Zone category"
-                  placeholder="Zone Category"
-                  value={zoneForm.category}
-                  onChange={(e) => setZoneForm({ ...zoneForm, category: e.target.value })}
-                  className="flex-1 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+                  placeholder="e.g. Hostel Zone"
+                  value={zoneForm.name}
+                  onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
                 />
-                <input
-                  type="color"
-                  aria-label="Zone shade color"
-                  value={zoneForm.color}
-                  onChange={(e) => setZoneForm({ ...zoneForm, color: e.target.value })}
-                  className="h-9 w-12 rounded cursor-pointer border-0 bg-transparent"
-                  title="Zone shade color"
-                />
+              </div>
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 space-y-1">
+                  <label htmlFor="map-zone-category" className="block text-xs font-medium cos-text">
+                    Zone Category <span className="cos-danger-text">*</span>
+                  </label>
+                  <input
+                    id="map-zone-category"
+                    required
+                    placeholder="e.g. Residential"
+                    value={zoneForm.category}
+                    onChange={(e) => setZoneForm({ ...zoneForm, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="map-zone-color" className="block text-xs font-medium cos-text">
+                    Shade
+                  </label>
+                  <input
+                    id="map-zone-color"
+                    type="color"
+                    value={zoneForm.color}
+                    onChange={(e) => setZoneForm({ ...zoneForm, color: e.target.value })}
+                    className="h-9 w-12 rounded cursor-pointer border cos-border bg-transparent"
+                    title="Zone shade color"
+                  />
+                </div>
               </div>
               <div className="flex gap-2">
                 <button

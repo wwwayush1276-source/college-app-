@@ -35,7 +35,7 @@ interface SearchResponse {
 export const StudentDirectoryPage: React.FC = () => {
   const { college: tenant } = useCollegeTheme();
   const { role, logAuditEvent } = useAuth();
-  const { trackAICall } = useAITelemetry();
+  const { trackAICall, judgeMode } = useAITelemetry();
 
   const [rows, setRows] = useState<StudentRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -598,12 +598,17 @@ export const StudentDirectoryPage: React.FC = () => {
             <Users className="h-6 w-6 cos-primary-text" />
             {role === 'faculty' ? 'Enrolled Course Students' : 'Student Directory'}
           </h1>
-          <p className="text-xs cos-text-muted mt-1">
-            {totalCount.toLocaleString()} records matched •{' '}
-            {queryMs !== null && (
-              <span className="font-mono-code cos-secondary-text">Query: {queryMs}ms</span>
-            )}{' '}
-            • Indexed via <code className="font-mono-code">pg_trgm</code> GIN + B-tree keyset seek (25/page)
+          <p className="text-xs cos-text-muted mt-1 cos-tabular">
+            {totalCount.toLocaleString('en-IN')} records matched
+            {judgeMode && (
+              <>
+                {' '}•{' '}
+                {queryMs !== null && (
+                  <span className="font-mono-code cos-secondary-text">Query: {queryMs}ms</span>
+                )}{' '}
+                • Indexed via <code className="font-mono-code">pg_trgm</code> GIN + B-tree keyset seek (25/page)
+              </>
+            )}
           </p>
         </div>
 
@@ -955,97 +960,151 @@ export const StudentDirectoryPage: React.FC = () => {
         onClose={() => setShowAddModal(false)}
       >
             {actionError && (
-              <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+              <div role="alert" className="p-3 rounded border cos-alert-danger text-xs">
                 {actionError}
               </div>
             )}
-            <form onSubmit={handleCreateStudent} className="space-y-3">
-              <div className="grid sm:grid-cols-2 gap-3">
-                <input
-                  required
-                  aria-label="Student full name"
-                  placeholder="Full Name"
-                  value={newStu.full_name}
-                  onChange={(e) => setNewStu({ ...newStu, full_name: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-                <input
-                  required
-                  aria-label="Roll number"
-                  placeholder="Roll Number (e.g. AIT-2026-88001)"
-                  value={newStu.roll_number}
-                  onChange={(e) => setNewStu({ ...newStu, roll_number: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-                <input
-                  required
-                  type="email"
-                  aria-label="Institutional email"
-                  placeholder="Institutional Email"
-                  value={newStu.email}
-                  onChange={(e) => setNewStu({ ...newStu, email: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-                <input
-                  required
-                  aria-label="Branch"
-                  placeholder="Branch"
-                  value={newStu.branch}
-                  onChange={(e) => setNewStu({ ...newStu, branch: e.target.value })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-                <input
-                  required
-                  type="number"
-                  aria-label="Enrollment year"
-                  placeholder="Year"
-                  value={newStu.enrollment_year}
-                  onChange={(e) => setNewStu({ ...newStu, enrollment_year: Number(e.target.value) })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  max={12}
-                  aria-label="Semester"
-                  placeholder="Semester"
-                  value={newStu.semester}
-                  onChange={(e) => setNewStu({ ...newStu, semester: Number(e.target.value) })}
-                  className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={newStu.create_login}
-                  onChange={(e) => setNewStu({ ...newStu, create_login: e.target.checked })}
-                />
-                Provision Supabase Auth login account via Edge Function
-              </label>
-              {newStu.create_login && (
-                <input
-                  type="password"
-                  minLength={10}
-                  aria-label="Initial password"
-                  placeholder="Initial Password (min 10 chars, or blank to auto-generate)"
-                  value={newStu.password}
-                  onChange={(e) => setNewStu({ ...newStu, password: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-                />
-              )}
+            <form onSubmit={handleCreateStudent} className="space-y-4">
+              <fieldset className="space-y-3 border-t cos-border pt-3">
+                <legend className="text-xs font-semibold uppercase tracking-wider cos-primary-text px-1">
+                  Identity
+                </legend>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-full-name" className="block text-xs font-medium cos-text">
+                      Full Name <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-full-name"
+                      required
+                      placeholder="e.g. Aarav Sharma"
+                      value={newStu.full_name}
+                      onChange={(e) => setNewStu({ ...newStu, full_name: e.target.value })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-roll-number" className="block text-xs font-medium cos-text">
+                      Roll Number <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-roll-number"
+                      required
+                      placeholder="e.g. AIT-2026-88001"
+                      value={newStu.roll_number}
+                      onChange={(e) => setNewStu({ ...newStu, roll_number: e.target.value })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm font-mono-code"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1">
+                    <label htmlFor="enroll-email" className="block text-xs font-medium cos-text">
+                      Institutional Email <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-email"
+                      required
+                      type="email"
+                      placeholder="e.g. aarav.sharma@college.edu"
+                      value={newStu.email}
+                      onChange={(e) => setNewStu({ ...newStu, email: e.target.value })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3 border-t cos-border pt-3">
+                <legend className="text-xs font-semibold uppercase tracking-wider cos-primary-text px-1">
+                  Academic
+                </legend>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-branch" className="block text-xs font-medium cos-text">
+                      Branch / Department <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-branch"
+                      required
+                      placeholder="e.g. Computer Science"
+                      value={newStu.branch}
+                      onChange={(e) => setNewStu({ ...newStu, branch: e.target.value })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-year" className="block text-xs font-medium cos-text">
+                      Enrollment Year <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-year"
+                      required
+                      type="number"
+                      placeholder="e.g. 2026"
+                      value={newStu.enrollment_year}
+                      onChange={(e) => setNewStu({ ...newStu, enrollment_year: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-semester" className="block text-xs font-medium cos-text">
+                      Semester <span className="cos-danger-text">*</span>
+                    </label>
+                    <input
+                      id="enroll-semester"
+                      required
+                      type="number"
+                      min={1}
+                      max={12}
+                      placeholder="e.g. 1"
+                      value={newStu.semester}
+                      onChange={(e) => setNewStu({ ...newStu, semester: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3 border-t cos-border pt-3">
+                <legend className="text-xs font-semibold uppercase tracking-wider cos-primary-text px-1">
+                  Login
+                </legend>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newStu.create_login}
+                    onChange={(e) => setNewStu({ ...newStu, create_login: e.target.checked })}
+                  />
+                  Create a login for this student
+                </label>
+                {newStu.create_login && (
+                  <div className="space-y-1">
+                    <label htmlFor="enroll-password" className="block text-xs font-medium cos-text">
+                      Temporary Password
+                    </label>
+                    <input
+                      id="enroll-password"
+                      type="password"
+                      minLength={10}
+                      placeholder="Minimum 10 characters (leave blank to auto-generate)"
+                      value={newStu.password}
+                      onChange={(e) => setNewStu({ ...newStu, password: e.target.value })}
+                      className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+                    />
+                  </div>
+                )}
+              </fieldset>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl border cos-border text-xs"
+                  className="px-4 py-2 rounded border cos-border text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded cos-primary-bg text-xs font-semibold cursor-pointer"
                 >
                   {submitting ? 'Creating…' : 'Create Student'}
                 </button>
@@ -1061,78 +1120,104 @@ export const StudentDirectoryPage: React.FC = () => {
         onClose={() => setEditingStudent(null)}
       >
             {actionError && (
-              <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+              <div role="alert" className="p-3 rounded border cos-alert-danger text-xs">
                 {actionError}
               </div>
             )}
             <form onSubmit={handleUpdateStudent} className="space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">Full Name</span>
+                <div className="space-y-1">
+                  <label htmlFor="edit-full-name" className="block text-xs font-medium cos-text">
+                    Full Name <span className="cos-danger-text">*</span>
+                  </label>
                   <input
+                    id="edit-full-name"
                     required
+                    placeholder="e.g. Aarav Sharma"
                     value={editStu.full_name}
                     onChange={(e) => setEditStu({ ...editStu, full_name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
                   />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">Branch</span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="edit-branch" className="block text-xs font-medium cos-text">
+                    Branch / Department <span className="cos-danger-text">*</span>
+                  </label>
                   <input
+                    id="edit-branch"
                     required
+                    placeholder="e.g. Computer Science"
                     value={editStu.branch}
                     onChange={(e) => setEditStu({ ...editStu, branch: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
                   />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">Semester</span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="edit-semester" className="block text-xs font-medium cos-text">
+                    Semester <span className="cos-danger-text">*</span>
+                  </label>
                   <input
+                    id="edit-semester"
                     type="number"
                     min={1}
                     max={12}
+                    required
+                    placeholder="e.g. 3"
                     value={editStu.semester}
                     onChange={(e) => setEditStu({ ...editStu, semester: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
                   />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">CGPA (0–4)</span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="edit-cgpa" className="block text-xs font-medium cos-text">
+                    CGPA (0–4) <span className="cos-danger-text">*</span>
+                  </label>
                   <input
+                    id="edit-cgpa"
                     type="number"
                     step="0.01"
                     min={0}
                     max={4}
+                    required
+                    placeholder="e.g. 3.45"
                     value={editStu.cgpa}
                     onChange={(e) => setEditStu({ ...editStu, cgpa: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
                   />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">Attendance %</span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="edit-attendance" className="block text-xs font-medium cos-text">
+                    Attendance % <span className="cos-danger-text">*</span>
+                  </label>
                   <input
+                    id="edit-attendance"
                     type="number"
                     step="0.1"
                     min={0}
                     max={100}
+                    required
+                    placeholder="e.g. 82.5"
                     value={editStu.attendance_pct}
                     onChange={(e) => setEditStu({ ...editStu, attendance_pct: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
                   />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-semibold">Fee Status</span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="edit-fee-status" className="block text-xs font-medium cos-text">
+                    Fee Status <span className="cos-danger-text">*</span>
+                  </label>
                   <select
+                    id="edit-fee-status"
                     value={editStu.fee_status}
                     onChange={(e) => setEditStu({ ...editStu, fee_status: e.target.value as FeeStatus })}
-                    className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                    className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
                   >
                     <option value="paid">Paid</option>
                     <option value="partial">Partial</option>
                     <option value="pending">Pending</option>
                     <option value="overdue">Overdue</option>
                   </select>
-                </label>
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button

@@ -416,46 +416,66 @@ export const FacultyWorkspacePanel: React.FC<{
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
-            <select
-              aria-label="Notice type"
-              value={noticeForm.kind}
-              onChange={(e) => setNoticeForm({ ...noticeForm, kind: e.target.value as NoticeKind })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
-            >
-              <option value="notice">Official Notice</option>
-              <option value="announcement">Announcement</option>
-              <option value="event">Academic Event</option>
-            </select>
+            <div className="space-y-1">
+              <label htmlFor="fw-notice-kind" className="block text-xs font-medium cos-text">
+                Type <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="fw-notice-kind"
+                value={noticeForm.kind}
+                onChange={(e) => setNoticeForm({ ...noticeForm, kind: e.target.value as NoticeKind })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+              >
+                <option value="notice">Official Notice</option>
+                <option value="announcement">Announcement</option>
+                <option value="event">Academic Event</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="fw-notice-category" className="block text-xs font-medium cos-text">
+                Target Branch <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="fw-notice-category"
+                required
+                placeholder="e.g. Computer Science"
+                value={noticeForm.category}
+                onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="fw-notice-title" className="block text-xs font-medium cos-text">
+              Headline <span className="cos-danger-text">*</span>
+            </label>
             <input
+              id="fw-notice-title"
               required
-              aria-label="Target branch or category"
-              placeholder="Target Branch / Category"
-              value={noticeForm.category}
-              onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-xs"
+              placeholder="e.g. Lab Assessment Rescheduled to Friday"
+              value={noticeForm.title}
+              onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
             />
           </div>
 
-          <input
-            required
-            aria-label="Notice headline"
-            placeholder="Notice Headline"
-            value={noticeForm.title}
-            onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          />
+          <div className="space-y-1">
+            <label htmlFor="fw-notice-body" className="block text-xs font-medium cos-text">
+              Details <span className="cos-danger-text">*</span>
+            </label>
+            <textarea
+              id="fw-notice-body"
+              required
+              rows={4}
+              placeholder="e.g. Submit lab reports before 4:00 PM in Turing Hall 204."
+              value={noticeForm.body}
+              onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            />
+          </div>
 
-          <textarea
-            required
-            rows={4}
-            aria-label="Notice body"
-            placeholder="Write instructions, assignment deadlines, or lab schedules…"
-            value={noticeForm.body}
-            onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          />
-
-          <label className="flex items-center gap-2 text-xs">
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={noticeForm.is_pinned}

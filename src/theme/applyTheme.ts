@@ -63,10 +63,13 @@ export function applyTenantTheme(
 
   root.setAttribute('data-preset', preset);
 
-  // Single-brand-colour + warm neutral bindings
+  // Preserve every college's own palette colours; single-brand defaults only apply when branding is null
+  const secondaryColor = branding ? palette.secondary : palette.textMuted;
+  const accentColor = branding ? palette.accent : palette.primary;
+
   root.style.setProperty('--cos-primary', palette.primary);
-  root.style.setProperty('--cos-secondary', palette.textMuted);
-  root.style.setProperty('--cos-accent', palette.primary);
+  root.style.setProperty('--cos-secondary', secondaryColor);
+  root.style.setProperty('--cos-accent', accentColor);
   root.style.setProperty('--cos-on-primary', getOnPrimaryColor(palette.primary));
   root.style.setProperty('--cos-bg', palette.background);
   root.style.setProperty('--cos-surface', palette.surface);
@@ -82,7 +85,7 @@ export function applyTenantTheme(
   // Standard semantic aliases required by CollegeThemeContext
   root.style.setProperty('--primary', palette.primary);
   root.style.setProperty('--surface', palette.surface);
-  root.style.setProperty('--accent', palette.primary);
+  root.style.setProperty('--accent', accentColor);
   root.style.setProperty('--radius', presetCfg.radius);
   root.style.setProperty('--font-family', fonts.body);
 }

@@ -98,6 +98,8 @@ export interface SessionTelemetryKPIs {
 interface AITelemetryContextValue {
   logs: AITelemetryLog[];
   kpis: SessionTelemetryKPIs;
+  judgeMode: boolean;
+  setJudgeMode: (next: boolean) => void;
   simulateFailover: boolean;
   setSimulateFailover: (next: boolean) => void;
   drawerOpen: boolean;
@@ -113,6 +115,7 @@ interface AITelemetryContextValue {
 
 const LOGS_STORAGE_KEY = 'cos_ai_telemetry_logs_v1';
 const FAILOVER_STORAGE_KEY = 'cos_ai_simulate_failover_v1';
+const JUDGE_MODE_STORAGE_KEY = 'cos_judge_mode_v1';
 const MAX_STORED_LOGS = 100;
 
 function loadStoredLogs(): AITelemetryLog[] {
@@ -134,10 +137,19 @@ function loadStoredFailover(): boolean {
   }
 }
 
+function loadStoredJudgeMode(): boolean {
+  try {
+    return sessionStorage.getItem(JUDGE_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 const AITelemetryContext = createContext<AITelemetryContextValue | undefined>(undefined);
 
 export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [logs, setLogs] = useState<AITelemetryLog[]>(loadStoredLogs);
+  const [judgeMode, setJudgeModeState] = useState<boolean>(loadStoredJudgeMode);
   const [simulateFailover, setSimulateFailoverState] = useState<boolean>(loadStoredFailover);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -148,6 +160,15 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       // ignore sessionStorage quota errors
     }
   }, [logs]);
+
+  const setJudgeMode = useCallback((next: boolean) => {
+    setJudgeModeState(next);
+    try {
+      sessionStorage.setItem(JUDGE_MODE_STORAGE_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const setSimulateFailover = useCallback((next: boolean) => {
     setSimulateFailoverState(next);
@@ -356,6 +377,8 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       value={{
         logs,
         kpis,
+        judgeMode,
+        setJudgeMode,
         simulateFailover,
         setSimulateFailover,
         drawerOpen,

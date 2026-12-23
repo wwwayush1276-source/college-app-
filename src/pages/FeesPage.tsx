@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Plus } from 'lucid
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import { supabase } from '../lib/supabase';
+import { formatInrFromCents } from '../lib/formatters';
 import type { FeeInvoice, StudentRecord } from '../types/domain';
 
 const PAGE_SIZE = 25;
@@ -21,7 +22,7 @@ export const FeesPage: React.FC = () => {
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [title, setTitle] = useState('Tuition & Campus Fee');
   const [term, setTerm] = useState('Spring 2027');
-  const [amountDollars, setAmountDollars] = useState(1200);
+  const [amountRupees, setAmountRupees] = useState(25000);
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
 
   const loadInvoices = useCallback(async () => {
@@ -77,7 +78,7 @@ export const FeesPage: React.FC = () => {
       student_id: selectedStudentId,
       title,
       term,
-      amount_cents: Math.round(amountDollars * 100),
+      amount_cents: Math.round(amountRupees * 100),
       paid_cents: 0,
       due_date: dueDate,
       status: 'pending',
@@ -90,7 +91,7 @@ export const FeesPage: React.FC = () => {
       action: 'FEE_INVOICE_CREATED',
       targetType: 'fee_invoice',
       targetId: selectedStudentId,
-      metadata: { amount_dollars: amountDollars, term },
+      metadata: { amount_inr: amountRupees, term },
       tenantId: tenant.id,
     });
     setShowCreate(false);
@@ -153,65 +154,98 @@ export const FeesPage: React.FC = () => {
       )}
 
       {showCreate && role === 'college_admin' && (
-        <form onSubmit={handleCreate} className="cos-card p-5 space-y-3">
-          <div className="grid sm:grid-cols-3 gap-3">
-            <input
-              aria-label="Search student name or code"
-              placeholder="Search student name or code…"
-              value={studentQuery}
-              onChange={(e) => setStudentQuery(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <select
-              required
-              aria-label="Select matched student"
-              value={selectedStudentId}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              <option value="">Select matched student…</option>
-              {studentHits.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name} ({s.roll_number})
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              aria-label="Invoice title"
-              placeholder="Invoice Title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              required
-              aria-label="Academic term"
-              placeholder="Term"
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <div className="flex gap-2">
+        <form onSubmit={handleCreate} className="cos-card p-5 space-y-4">
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <label htmlFor="fee-student-search" className="block text-xs font-medium cos-text">
+                Search Student <span className="cos-danger-text">*</span>
+              </label>
               <input
-                type="number"
-                min={1}
-                aria-label="Invoice amount in dollars"
-                value={amountDollars}
-                onChange={(e) => setAmountDollars(Number(e.target.value))}
-                className="w-28 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                id="fee-student-search"
+                placeholder="e.g. Aarav or 2026CSE001"
+                value={studentQuery}
+                onChange={(e) => setStudentQuery(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
               />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="fee-student-select" className="block text-xs font-medium cos-text">
+                Student <span className="cos-danger-text">*</span>
+              </label>
+              <select
+                id="fee-student-select"
+                required
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                <option value="">Select matched student…</option>
+                {studentHits.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.full_name} ({s.roll_number})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="fee-title" className="block text-xs font-medium cos-text">
+                Invoice Title <span className="cos-danger-text">*</span>
+              </label>
               <input
-                type="date"
-                aria-label="Invoice due date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
+                id="fee-title"
+                required
+                placeholder="e.g. Semester 3 Tuition Fee"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
               />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="fee-term" className="block text-xs font-medium cos-text">
+                Academic Term <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="fee-term"
+                required
+                placeholder="e.g. Spring 2027"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="fee-amount" className="block text-xs font-medium cos-text">
+                  Amount (₹) <span className="cos-danger-text">*</span>
+                </label>
+                <input
+                  id="fee-amount"
+                  type="number"
+                  min={1}
+                  required
+                  placeholder="e.g. 25000"
+                  value={amountRupees}
+                  onChange={(e) => setAmountRupees(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="fee-due-date" className="block text-xs font-medium cos-text">
+                  Due Date <span className="cos-danger-text">*</span>
+                </label>
+                <input
+                  id="fee-due-date"
+                  type="date"
+                  required
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+                />
+              </div>
             </div>
           </div>
           <div className="flex justify-end">
-            <button type="submit" className="px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded cos-primary-bg text-xs font-semibold cursor-pointer">
               Create Invoice
             </button>
           </div>
@@ -243,8 +277,8 @@ export const FeesPage: React.FC = () => {
                   </td>
                 )}
                 <td className="px-4 py-3 text-xs">{inv.term}</td>
-                <td className="px-4 py-3 font-mono-code">${(inv.amount_cents / 100).toLocaleString()}</td>
-                <td className="px-4 py-3 font-mono-code">${(inv.paid_cents / 100).toLocaleString()}</td>
+                <td className="px-4 py-3 cos-tabular font-medium">{formatInrFromCents(inv.amount_cents)}</td>
+                <td className="px-4 py-3 cos-tabular">{formatInrFromCents(inv.paid_cents)}</td>
                 <td className="px-4 py-3 font-mono-code text-xs">{inv.due_date}</td>
                 <td className="px-4 py-3">
                   <span

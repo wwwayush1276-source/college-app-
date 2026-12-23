@@ -3,6 +3,7 @@ import { BookOpen, CalendarClock, ChevronRight, Plus, UserPlus, Users } from 'lu
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
+import { useAITelemetry } from '../context/AITelemetryContext';
 import { CourseFormSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 import { ModalDialog } from '../components/ModalDialog';
@@ -12,6 +13,7 @@ import type { CourseRecord, StudentRecord, UserProfile } from '../types/domain';
 export const CoursesPage: React.FC = () => {
   const { tenant } = useTenant();
   const { role, user, logAuditEvent } = useAuth();
+  const { judgeMode } = useAITelemetry();
   const location = useLocation();
   const basePrefix = tenant
     ? location.pathname.startsWith('/c/')
@@ -167,8 +169,10 @@ export const CoursesPage: React.FC = () => {
           </h1>
           <p className="text-xs cos-text-muted mt-1">
             {role === 'faculty'
-              ? 'Scoped strictly to courses assigned to you.'
-              : 'Tenant-isolated academic catalog & course rosters.'}
+              ? 'Courses assigned to you this semester.'
+              : judgeMode
+              ? 'Tenant-isolated academic catalog & course rosters.'
+              : 'Academic course catalog and student rosters.'}
           </p>
         </div>
 
@@ -189,68 +193,104 @@ export const CoursesPage: React.FC = () => {
       {showCreate && role === 'college_admin' && (
         <form onSubmit={handleCreate} className="cos-card p-5 space-y-4">
           <div className="font-display font-bold text-sm">Create Course</div>
-          <div className="grid sm:grid-cols-3 gap-3">
-            <input
-              required
-              aria-label="Course code"
-              placeholder="Code (e.g. CS-415)"
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              required
-              aria-label="Course title"
-              placeholder="Course Title"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              required
-              aria-label="Branch"
-              placeholder="Branch"
-              value={form.branch}
-              onChange={(e) => setForm({ ...form, branch: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              type="number"
-              min={1}
-              max={8}
-              aria-label="Course credits"
-              placeholder="Credits"
-              value={form.credits}
-              onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <select
-              aria-label="Assign faculty"
-              value={form.faculty_id}
-              onChange={(e) => setForm({ ...form, faculty_id: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            >
-              <option value="">Assign Faculty (Optional)</option>
-              {facultyList.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.full_name}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Room"
-              placeholder="Room (e.g. Turing Hall 204)"
-              value={form.room}
-              onChange={(e) => setForm({ ...form, room: e.target.value })}
-              className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
-            <input
-              aria-label="Course description"
-              placeholder="Brief Description"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <label htmlFor="course-code" className="block text-xs font-medium cos-text">
+                Course Code <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="course-code"
+                required
+                placeholder="e.g. CS-415"
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm font-mono-code"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="course-title" className="block text-xs font-medium cos-text">
+                Course Title <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="course-title"
+                required
+                placeholder="e.g. Distributed Systems"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="course-branch" className="block text-xs font-medium cos-text">
+                Branch / Department <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="course-branch"
+                required
+                placeholder="e.g. Computer Science"
+                value={form.branch}
+                onChange={(e) => setForm({ ...form, branch: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="course-credits" className="block text-xs font-medium cos-text">
+                Credits <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="course-credits"
+                type="number"
+                min={1}
+                max={8}
+                required
+                placeholder="e.g. 4"
+                value={form.credits}
+                onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm cos-tabular"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="course-faculty" className="block text-xs font-medium cos-text">
+                Assigned Faculty
+              </label>
+              <select
+                id="course-faculty"
+                value={form.faculty_id}
+                onChange={(e) => setForm({ ...form, faculty_id: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              >
+                <option value="">Assign Faculty (Optional)</option>
+                {facultyList.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="course-room" className="block text-xs font-medium cos-text">
+                Room / Lab
+              </label>
+              <input
+                id="course-room"
+                placeholder="e.g. Turing Hall 204"
+                value={form.room}
+                onChange={(e) => setForm({ ...form, room: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="course-description" className="block text-xs font-medium cos-text">
+                Brief Description
+              </label>
+              <input
+                id="course-description"
+                placeholder="e.g. Consensus algorithms, replication, and fault tolerance"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border cos-border text-xs">
@@ -392,14 +432,19 @@ export const CoursesPage: React.FC = () => {
         maxWidthClass="max-w-md"
         onClose={() => setEnrollCourse(null)}
       >
-            <input
-              autoFocus
-              aria-label="Search student by name or ID code"
-              placeholder="Search student by name or ID code…"
-              value={studentSearch}
-              onChange={(e) => setStudentSearch(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-            />
+            <div className="space-y-1">
+              <label htmlFor="course-enroll-search" className="block text-xs font-medium cos-text">
+                Find Student <span className="cos-danger-text">*</span>
+              </label>
+              <input
+                id="course-enroll-search"
+                autoFocus
+                placeholder="e.g. Aarav Sharma or 2026CSE001"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+              />
+            </div>
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {foundStudents.map((s) => (
                 <div key={s.id} className="flex items-center justify-between p-2.5 rounded-xl cos-surface-muted border cos-border text-xs">

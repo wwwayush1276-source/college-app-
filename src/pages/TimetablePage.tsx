@@ -112,53 +112,80 @@ export const TimetablePage: React.FC = () => {
 
       {showAdd && role === 'college_admin' && (
         <form onSubmit={handleAdd} className="cos-card p-5 grid sm:grid-cols-6 gap-3 items-end">
-          <select
-            aria-label="Select course"
-            value={form.course_id}
-            onChange={(e) => setForm({ ...form, course_id: e.target.value })}
-            className="sm:col-span-2 px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          >
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} — {c.title}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Day of week"
-            value={form.day_of_week}
-            onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })}
-            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          >
-            {DAYS.map((d) => (
-              <option key={d.num} value={d.num}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="time"
-            aria-label="Start time"
-            value={form.start_time}
-            onChange={(e) => setForm({ ...form, start_time: e.target.value })}
-            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          />
-          <input
-            type="time"
-            aria-label="End time"
-            value={form.end_time}
-            onChange={(e) => setForm({ ...form, end_time: e.target.value })}
-            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          />
-          <input
-            required
-            aria-label="Room"
-            placeholder="Room"
-            value={form.room}
-            onChange={(e) => setForm({ ...form, room: e.target.value })}
-            className="px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"
-          />
-          <button type="submit" className="sm:col-span-6 justify-self-end px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer">
+          <div className="sm:col-span-2 space-y-1">
+            <label htmlFor="tt-course" className="block text-xs font-medium cos-text">
+              Course <span className="cos-danger-text">*</span>
+            </label>
+            <select
+              id="tt-course"
+              value={form.course_id}
+              onChange={(e) => setForm({ ...form, course_id: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            >
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="tt-day" className="block text-xs font-medium cos-text">
+              Day <span className="cos-danger-text">*</span>
+            </label>
+            <select
+              id="tt-day"
+              value={form.day_of_week}
+              onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            >
+              {DAYS.map((d) => (
+                <option key={d.num} value={d.num}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="tt-start" className="block text-xs font-medium cos-text">
+              Start Time <span className="cos-danger-text">*</span>
+            </label>
+            <input
+              id="tt-start"
+              type="time"
+              required
+              value={form.start_time}
+              onChange={(e) => setForm({ ...form, start_time: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="tt-end" className="block text-xs font-medium cos-text">
+              End Time <span className="cos-danger-text">*</span>
+            </label>
+            <input
+              id="tt-end"
+              type="time"
+              required
+              value={form.end_time}
+              onChange={(e) => setForm({ ...form, end_time: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="tt-room" className="block text-xs font-medium cos-text">
+              Room <span className="cos-danger-text">*</span>
+            </label>
+            <input
+              id="tt-room"
+              required
+              placeholder="e.g. LH-204"
+              value={form.room}
+              onChange={(e) => setForm({ ...form, room: e.target.value })}
+              className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
+            />
+          </div>
+          <button type="submit" className="sm:col-span-6 justify-self-end px-4 py-2 rounded cos-primary-bg text-xs font-semibold cursor-pointer">
             Save Timetable Slot
           </button>
         </form>

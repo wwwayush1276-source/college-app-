@@ -6,7 +6,6 @@ import {
   Languages,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -411,8 +410,7 @@ export const AttendanceEarlyWarningCard: React.FC = () => {
       {/* Advice / Nudge Section */}
       <div className="p-4 rounded-xl cos-surface-muted border cos-border space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold flex items-center gap-1.5 cos-primary-text">
-            <Sparkles className="h-3.5 w-3.5" />
+          <span className="text-xs font-semibold cos-primary-text">
             {language === 'hi' ? 'उपस्थिति सलाह (Attendance Advice)' : 'Personalized Attendance Advice'}
           </span>
           <button

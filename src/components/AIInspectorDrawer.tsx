@@ -197,6 +197,8 @@ export const AIInspectorDrawer: React.FC = () => {
   const {
     logs,
     kpis,
+    judgeMode,
+    setJudgeMode,
     simulateFailover,
     setSimulateFailover,
     drawerOpen,
@@ -305,30 +307,51 @@ export const AIInspectorDrawer: React.FC = () => {
         </div>
 
         {/* Demo Controls Bar */}
-        <div className="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={simulateFailover}
-              onClick={() => setSimulateFailover(!simulateFailover)}
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
-                simulateFailover ? 'bg-amber-500' : 'bg-slate-700'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                  simulateFailover ? 'translate-x-4.5' : 'translate-x-1'
+        <div className="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={judgeMode}
+                onClick={() => setJudgeMode(!judgeMode)}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                  judgeMode ? 'bg-emerald-500' : 'bg-slate-700'
                 }`}
-              />
-            </button>
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-200">
-              <ShieldAlert
-                className={`h-3.5 w-3.5 ${simulateFailover ? 'text-amber-400' : 'text-slate-400'}`}
-              />
-              Simulate Primary Failover
-            </span>
-          </label>
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    judgeMode ? 'translate-x-4.5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+              <span className="font-medium text-slate-200">Judge Mode</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={simulateFailover}
+                onClick={() => setSimulateFailover(!simulateFailover)}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                  simulateFailover ? 'bg-amber-500' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    simulateFailover ? 'translate-x-4.5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-200">
+                <ShieldAlert
+                  className={`h-3.5 w-3.5 ${simulateFailover ? 'text-amber-400' : 'text-slate-400'}`}
+                />
+                Simulate Primary Failover
+              </span>
+            </label>
+          </div>
 
           <div className="flex items-center gap-2">
             <button
