@@ -29,6 +29,9 @@ export const CoursesPage: React.FC = () => {
   const [enrollCourse, setEnrollCourse] = useState<CourseRecord | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
   const [foundStudents, setFoundStudents] = useState<StudentRecord[]>([]);
+  const [enrolledStudentIds, setEnrolledStudentIds] = useState<string[]>([]);
+  const [enrollingStudentId, setEnrollingStudentId] = useState<string | null>(null);
+  const [enrollErr, setEnrollErr] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -124,8 +127,10 @@ export const CoursesPage: React.FC = () => {
   useEffect(() => {
     if (!enrollCourse || studentSearch.trim().length < 2) {
       setFoundStudents([]);
+      setEnrolledStudentIds([]);
       return;
     }
+    let cancelled = false;
     const timer = setTimeout(async () => {
       const { data } = await supabase.rpc('search_students_paginated', {
         p_search: studentSearch.trim(),
@@ -133,20 +138,58 @@ export const CoursesPage: React.FC = () => {
         p_page_size: 8,
         p_max_attendance_pct: null,
       });
-      setFoundStudents((data?.items as StudentRecord[]) ?? []);
+      if (cancelled) return;
+      const items = (data?.items as StudentRecord[]) ?? [];
+      setFoundStudents(items);
+      if (items.length === 0) {
+        setEnrolledStudentIds([]);
+        return;
+      }
+      const { data: existingRows } = await supabase
+        .from('enrollments')
+        .select('student_id')
+        .eq('course_id', enrollCourse.id)
+        .in(
+          'student_id',
+          items.map((s) => s.id)
+        );
+      if (cancelled) return;
+      setEnrolledStudentIds((existingRows ?? []).map((r: { student_id: string }) => r.student_id));
     }, 200);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [enrollCourse, studentSearch]);
 
   const enrollStudent = async (studentId: string) => {
-    if (!tenant || !enrollCourse) return;
-    const { error } = await supabase.from('enrollments').insert({
-      college_id: tenant.id,
-      course_id: enrollCourse.id,
-      student_id: studentId,
-    });
-    if (error) setErrMsg(error.message);
-    else {
+    if (!tenant || !enrollCourse || enrollingStudentId) return;
+    setEnrollingStudentId(studentId);
+    setEnrollErr(null);
+
+    try {
+      const { error } = await supabase.from('enrollments').insert({
+        college_id: tenant.id,
+        course_id: enrollCourse.id,
+        student_id: studentId,
+      });
+      if (error) {
+        const isDuplicate =
+          error.code === '23505' ||
+          error.message.includes('uq_enrollments_college_course_student') ||
+          error.message.toLowerCase().includes('duplicate key');
+        if (isDuplicate) {
+          setEnrolledStudentIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
+          const msg = `This student is already enrolled in ${enrollCourse.code}.`;
+          setEnrollErr(msg);
+          setToast({ message: msg, tone: 'error' });
+        } else {
+          setEnrollErr(error.message);
+        }
+        return;
+      }
+
+      setEnrolledStudentIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
       await logAuditEvent({
         action: 'STUDENT_ENROLLED',
         targetType: 'enrollment',
@@ -156,6 +199,8 @@ export const CoursesPage: React.FC = () => {
       });
       setErrMsg(null);
       setToast({ message: 'Student enrolled successfully.', tone: 'success' });
+    } finally {
+      setEnrollingStudentId(null);
     }
   };
 
@@ -405,6 +450,9 @@ export const CoursesPage: React.FC = () => {
                       onClick={() => {
                         setEnrollCourse(c);
                         setStudentSearch('');
+                        setFoundStudents([]);
+                        setEnrolledStudentIds([]);
+                        setEnrollErr(null);
                       }}
                       className="w-full mt-2 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border cos-border cos-surface-muted hover:opacity-90 font-semibold cursor-pointer"
                     >
@@ -430,8 +478,17 @@ export const CoursesPage: React.FC = () => {
         }
         closeLabel="Close enrollment modal"
         maxWidthClass="max-w-md"
-        onClose={() => setEnrollCourse(null)}
+        onClose={() => {
+          setEnrollCourse(null);
+          setEnrollErr(null);
+          setEnrolledStudentIds([]);
+        }}
       >
+            {enrollErr && (
+              <div role="alert" className="p-3 rounded border cos-alert-danger text-xs">
+                {enrollErr}
+              </div>
+            )}
             <div className="space-y-1">
               <label htmlFor="course-enroll-search" className="block text-xs font-medium cos-text">
                 Find Student <span className="cos-danger-text">*</span>
@@ -441,25 +498,43 @@ export const CoursesPage: React.FC = () => {
                 autoFocus
                 placeholder="e.g. Aarav Sharma or 2026CSE001"
                 value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
+                onChange={(e) => {
+                  setStudentSearch(e.target.value);
+                  if (enrollErr) setEnrollErr(null);
+                }}
                 className="w-full px-3 py-2 rounded border cos-border cos-surface-muted text-sm"
               />
             </div>
             <div className="space-y-2 max-h-60 overflow-y-auto">
-              {foundStudents.map((s) => (
-                <div key={s.id} className="flex items-center justify-between p-2.5 rounded-xl cos-surface-muted border cos-border text-xs">
-                  <div>
-                    <div className="font-semibold">{s.full_name}</div>
-                    <div className="cos-text-muted font-mono-code">{s.roll_number}</div>
+              {studentSearch.trim().length >= 2 && foundStudents.length === 0 && (
+                <div className="text-xs cos-text-muted py-2">No matching students found.</div>
+              )}
+              {foundStudents.map((s) => {
+                const alreadyEnrolled = enrolledStudentIds.includes(s.id);
+                const isBusy = enrollingStudentId === s.id;
+                return (
+                  <div key={s.id} className="flex items-center justify-between p-2.5 rounded-xl cos-surface-muted border cos-border text-xs">
+                    <div>
+                      <div className="font-semibold">{s.full_name}</div>
+                      <div className="cos-text-muted font-mono-code">{s.roll_number}</div>
+                    </div>
+                    {alreadyEnrolled ? (
+                      <span className="px-2.5 py-1 rounded cos-badge-success font-semibold">
+                        Enrolled
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={Boolean(enrollingStudentId)}
+                        onClick={() => enrollStudent(s.id)}
+                        className="px-3 py-1 rounded cos-primary-bg font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {isBusy ? 'Enrolling…' : 'Enroll'}
+                      </button>
+                    )}
                   </div>
-                  <button
-                    onClick={() => enrollStudent(s.id)}
-                    className="px-3 py-1 rounded-lg cos-primary-bg font-semibold cursor-pointer"
-                  >
-                    Enroll
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
       </ModalDialog>
 
