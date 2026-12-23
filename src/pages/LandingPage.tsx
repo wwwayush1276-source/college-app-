@@ -17,6 +17,7 @@ import { RequestCollegeSchema } from '../lib/schemas';
 import { applyTenantTheme } from '../theme/applyTheme';
 import { normalizeCollegeBranding, type CollegeRow, type TenantBranding } from '../types/domain';
 import { BrandMark } from '../components/BrandMark';
+import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 import { ModalDialog } from '../components/ModalDialog';
 
 const PRESET_BADGE: Record<string, string> = {
@@ -81,6 +82,7 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <AIInspectorTrigger compact />
             <button
               type="button"
               onClick={() => {

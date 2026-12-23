@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ForgotPasswordSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 import { applyTenantTheme } from '../theme/applyTheme';
+import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 
 export const SuperAdminLoginPage: React.FC = () => {
   const { signInSuperAdmin } = useAuth();
@@ -60,9 +61,12 @@ export const SuperAdminLoginPage: React.FC = () => {
   return (
     <div className="min-h-screen cos-bg cos-text flex items-center justify-center p-6">
       <div className="max-w-md w-full space-y-6">
-        <Link to="/" className="inline-flex items-center gap-2 text-xs cos-text-muted hover:cos-text">
-          <ArrowLeft className="h-4 w-4" /> Back to College Selector
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/" className="inline-flex items-center gap-2 text-xs cos-text-muted hover:cos-text">
+            <ArrowLeft className="h-4 w-4" /> Back to College Selector
+          </Link>
+          <AIInspectorTrigger compact />
+        </div>
 
         <div className="cos-card p-7 space-y-5">
           <div className="flex items-center gap-3">

@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useCollegeTheme } from '../../context/CollegeThemeContext';
 import { BrandMark } from '../BrandMark';
+import { AIInspectorTrigger } from '../AIInspectorDrawer';
 import { TENANT_NAV_ITEMS } from './navItems';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -78,11 +79,12 @@ export const TenantShell: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="hidden sm:block text-right">
                 <div className="text-sm font-semibold">{profile?.full_name}</div>
                 <div className="text-xs opacity-80">{ROLE_LABELS[role] ?? role}</div>
               </div>
+              <AIInspectorTrigger variant="header-pill" compact />
               <Link
                 to="/"
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded cos-header-pill hover:opacity-90 transition"
@@ -176,6 +178,7 @@ export const TenantShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <AIInspectorTrigger compact />
             <Link
               to="/"
               className="hidden sm:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full cos-surface border cos-border hover:cos-surface-muted transition"
@@ -321,6 +324,7 @@ export const TenantShell: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <AIInspectorTrigger compact />
               <Link
                 to="/"
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl cos-surface-muted border cos-border hover:opacity-90 transition"
@@ -533,6 +537,9 @@ export const TenantShell: React.FC = () => {
               <div className="text-xs cos-text-muted truncate">{profile?.email}</div>
             </div>
           )}
+          <div className={`flex ${sidebarCollapsed ? 'justify-center' : 'px-1'}`}>
+            <AIInspectorTrigger compact={sidebarCollapsed} />
+          </div>
           <div className={`flex ${sidebarCollapsed ? 'flex-col' : ''} gap-2`}>
             <Link
               to="/"
@@ -561,6 +568,7 @@ export const TenantShell: React.FC = () => {
             <span className="font-display font-bold text-sm">{tenant.short_name}</span>
           </div>
           <div className="flex items-center gap-2">
+            <AIInspectorTrigger compact />
             <button onClick={handleLogout} aria-label="Sign out" className="p-2 rounded-lg border cos-border text-xs">
               <LogOut className="h-4 w-4" />
             </button>

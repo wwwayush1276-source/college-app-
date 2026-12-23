@@ -18,6 +18,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { OnboardCollegeSchema } from '../lib/schemas';
 import { ChangePasswordCard } from '../components/ChangePasswordCard';
+import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   normalizeCollegeBranding,
@@ -267,7 +268,8 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <AIInspectorTrigger compact />
             <Link to="/" className="text-xs px-3 py-1.5 rounded-lg border cos-border hover:cos-surface-muted">
               Directory
             </Link>

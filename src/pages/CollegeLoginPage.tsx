@@ -1,15 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Building2,
+  Check,
+  ChevronDown,
   KeyRound,
   Lock,
+  Search,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
+import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 import { BrandMark } from '../components/BrandMark';
 import { ForgotPasswordSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
@@ -39,8 +43,29 @@ export const CollegeLoginPage: React.FC = () => {
   const [forgotSending, setForgotSending] = useState(false);
   const [forgotDoneMsg, setForgotDoneMsg] = useState<string | null>(null);
   const [forgotErrMsg, setForgotErrMsg] = useState<string | null>(null);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [switcherQuery, setSwitcherQuery] = useState('');
+  const switcherRef = useRef<HTMLDivElement | null>(null);
 
   const navSuccessMsg = (location.state as { message?: string } | null)?.message ?? null;
+
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwitcherOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [switcherOpen]);
 
   useEffect(() => {
     supabase.rpc('list_public_colleges').then(({ data }) => {
@@ -93,27 +118,92 @@ export const CollegeLoginPage: React.FC = () => {
     ? `user@${otherCollege.slug}.edu`
     : 'user@other-college.edu';
 
+  const filteredColleges = colleges.filter((c) => {
+    const q = switcherQuery.trim().toLowerCase();
+    if (!q) return true;
+    return c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q);
+  });
+
   const collegeSwitcher = colleges.length > 0 && (
-    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl cos-card text-xs max-w-full min-w-0">
-      <Building2 className="h-3.5 w-3.5 cos-primary-text shrink-0" />
-      <label htmlFor="college-selector" className="cos-text-muted font-semibold whitespace-nowrap">
-        College
-      </label>
-      <select
+    <div ref={switcherRef} className="relative max-w-full min-w-0">
+      <button
         id="college-selector"
-        value={tenant.slug}
-        onChange={(e) => {
-          setErrorMsg(null);
-          navigate(`${makeBase(e.target.value)}/login`);
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={switcherOpen}
+        aria-label="Select Your College"
+        onClick={() => {
+          setSwitcherQuery('');
+          setSwitcherOpen((v) => !v);
         }}
-        className="cos-surface-muted cos-text rounded-lg px-2 py-1 text-xs font-semibold border cos-border outline-none cursor-pointer min-w-0 max-w-[190px] sm:max-w-[280px] truncate"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl cos-card text-xs max-w-full text-left cursor-pointer hover:opacity-95 transition"
       >
-        {colleges.map((c) => (
-          <option key={c.id} value={c.slug}>
-            {c.name} ({LAYOUT_PRESETS[c.layout_preset].label})
-          </option>
-        ))}
-      </select>
+        <Building2 className="h-3.5 w-3.5 cos-primary-text shrink-0" />
+        <span className="font-semibold whitespace-normal break-words leading-snug">
+          {tenant.name}
+        </span>
+        <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full cos-surface-muted cos-text-muted shrink-0">
+          {presetCfg.label}
+        </span>
+        <ChevronDown className={`h-3.5 w-3.5 cos-text-muted shrink-0 transition-transform ${switcherOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {switcherOpen && (
+        <div
+          role="listbox"
+          aria-label="Institutions"
+          className="absolute left-0 mt-2 w-72 sm:w-96 max-w-[calc(100vw-2rem)] cos-card shadow-xl p-2 z-40 space-y-1.5"
+        >
+          {colleges.length > 3 && (
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 cos-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                aria-label="Filter institutions"
+                value={switcherQuery}
+                onChange={(e) => setSwitcherQuery(e.target.value)}
+                placeholder="Search college or slug…"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border cos-border cos-surface-muted cos-text text-xs outline-none"
+              />
+            </div>
+          )}
+
+          <div className="max-h-64 overflow-y-auto space-y-1">
+            {filteredColleges.map((c) => {
+              const selected = c.slug === tenant.slug;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setSwitcherOpen(false);
+                    navigate(`${makeBase(c.slug)}/login`);
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-start justify-between gap-2 cursor-pointer transition ${
+                    selected ? 'cos-surface-muted border cos-border' : 'hover:cos-surface-muted'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-semibold whitespace-normal break-words leading-snug">
+                      {c.name}
+                    </div>
+                    <div className="text-[11px] cos-text-muted font-mono-code">
+                      /{c.slug} • {LAYOUT_PRESETS[c.layout_preset].label}
+                    </div>
+                  </div>
+                  {selected && <Check className="h-3.5 w-3.5 cos-primary-text shrink-0 mt-0.5" />}
+                </button>
+              );
+            })}
+            {filteredColleges.length === 0 && (
+              <div className="px-3 py-2 text-xs cos-text-muted">No matching institutions.</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -263,6 +353,7 @@ export const CollegeLoginPage: React.FC = () => {
               <span className="text-xs px-3 py-1.5 rounded cos-header-pill font-semibold">
                 Preset: {presetCfg.label}
               </span>
+              <AIInspectorTrigger variant="header-pill" compact />
             </div>
           </div>
         </header>
@@ -282,7 +373,7 @@ export const CollegeLoginPage: React.FC = () => {
           </button>
         </div>
 
-        <main className="flex-1 max-w-xl w-full mx-auto px-4 py-8 flex flex-col justify-center">
+        <main className="flex-1 max-w-xl w-full mx-auto px-4 py-4 sm:py-8 flex flex-col justify-start sm:justify-center">
           {loginFormCard}
         </main>
       </div>
@@ -304,6 +395,7 @@ export const CollegeLoginPage: React.FC = () => {
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full cos-badge-info whitespace-nowrap">
             {presetCfg.label}
           </span>
+          <AIInspectorTrigger compact />
         </div>
 
         <main className="max-w-md w-full mx-auto my-8 space-y-5">
@@ -363,6 +455,7 @@ export const CollegeLoginPage: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl cos-surface border cos-border cos-primary-text">
               {presetCfg.label}
             </span>
+            <AIInspectorTrigger compact />
           </div>
         </div>
 
