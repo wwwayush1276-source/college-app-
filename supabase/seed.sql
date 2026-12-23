@@ -26,7 +26,8 @@ DECLARE
   v_nordic_fac_uid   UUID := 'aaaaaaaa-3333-4333-8333-000000000002';
   v_nordic_stu_uid   UUID := 'aaaaaaaa-3333-4333-8333-000000000003';
 
-  v_pw_hash TEXT := crypt('CampusOS2026!', gen_salt('bf'));
+  -- DEV-ONLY placeholder password: NEVER use or seed this script in production!
+  v_pw_hash TEXT := crypt('DEV_ONLY_REPLACE_BEFORE_LOCAL_SEED', gen_salt('bf'));
 
   v_aether_c1 UUID := 'c1111111-1111-4111-8111-000000000001';
   v_aether_c2 UUID := 'c1111111-1111-4111-8111-000000000002';
@@ -115,7 +116,7 @@ BEGIN
     )
   ON CONFLICT (id) DO NOTHING;
 
-  -- 2. Seed Auth Users + Profiles (dev-only password: CampusOS2026!)
+  -- 2. Seed Auth Users + Profiles (DEV-ONLY placeholder password — NEVER run on production)
   INSERT INTO auth.users (
     id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at,

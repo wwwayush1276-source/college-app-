@@ -79,6 +79,55 @@ type TrackAICallFn = <T>(
   asyncFn: (opts: { simulateFailover: boolean }) => Promise<T | ReturnType<typeof withAITelemetry<T>>>
 ) => Promise<T>;
 
+function buildLocalAttendanceFallback(
+  courses: {
+    course_code: string;
+    classes_held: number;
+    classes_attended: number;
+    current_pct: number;
+    classes_remaining: number;
+    classes_needed: number;
+    can_miss: number;
+    risk_level: AttendanceProjectionRow['risk_level'];
+  }[],
+  language: 'en' | 'hi'
+): { message: string; action_plan: string[] } {
+  if (courses.length === 0) {
+    return language === 'hi'
+      ? { message: 'अभी आपकी किसी भी विषय में उपस्थिति चेतावनी नहीं है।', action_plan: [] }
+      : { message: 'No enrolled courses found for attendance projection yet.', action_plan: [] };
+  }
+  const top = courses[0];
+  let message: string;
+  if (language === 'hi') {
+    if (top.risk_level === 'cannot_recover') {
+      message = `ध्यान दें: ${top.course_code} में आपकी उपस्थिति ${top.current_pct}% (${top.classes_attended}/${top.classes_held}) है और ${top.classes_remaining} कक्षाएं शेष हैं। कृपया जल्द अपने शिक्षक से बात करें।`;
+    } else if (top.risk_level === 'at_risk' || top.risk_level === 'watch') {
+      message = `उपस्थिति सूचना: ${top.course_code} में आपकी उपस्थिति ${top.current_pct}% (${top.classes_attended}/${top.classes_held}) है। 75% बनाए रखने के लिए शेष ${top.classes_remaining} में से कम से कम ${top.classes_needed} कक्षाएं जरूर लें।`;
+    } else {
+      message = `बढ़िया! ${top.course_code} में आपकी उपस्थिति ${top.current_pct}% है। आप शेष ${top.classes_remaining} कक्षाओं में से ${Math.max(0, top.can_miss)} तक छोड़ सकते हैं।`;
+    }
+  } else if (top.risk_level === 'cannot_recover') {
+    message = `Heads up: ${top.course_code} is at ${top.current_pct}% (${top.classes_attended}/${top.classes_held}) with ${top.classes_remaining} classes left. Please speak with your faculty advisor soon.`;
+  } else if (top.risk_level === 'at_risk' || top.risk_level === 'watch') {
+    message = `Attendance reminder: ${top.course_code} is at ${top.current_pct}% (${top.classes_attended}/${top.classes_held}). Attend at least ${top.classes_needed} of ${top.classes_remaining} remaining classes to finish at 75%+.`;
+  } else {
+    message = `Great work! ${top.course_code} is safely at ${top.current_pct}%. You can miss up to ${Math.max(0, top.can_miss)} of ${top.classes_remaining} remaining classes.`;
+  }
+
+  const action_plan = courses.slice(0, 3).map((c) => {
+    if (language === 'hi') {
+      return c.risk_level === 'cannot_recover'
+        ? `${c.course_code}: ${c.current_pct}% — शिक्षक/विभाग से मार्गदर्शन हेतु मिलें।`
+        : `${c.course_code}: शेष ${c.classes_remaining} में से ${c.classes_needed} कक्षाएं लें (वर्तमान ${c.current_pct}%)।`;
+    }
+    return c.risk_level === 'cannot_recover'
+      ? `${c.course_code}: Currently ${c.current_pct}% — meet your faculty advisor regarding recovery options.`
+      : `${c.course_code}: Attend ${c.classes_needed} of ${c.classes_remaining} remaining classes (buffer: ${Math.max(0, c.can_miss)}).`;
+  });
+  return { message, action_plan };
+}
+
 async function invokeAttendanceNudge(
   lang: 'en' | 'hi',
   trackAICall: TrackAICallFn
@@ -87,12 +136,8 @@ async function invokeAttendanceNudge(
     const payload = await trackAICall<NudgeResponse>(
       {
         featureName: 'Attendance Early Warning Advisor',
-        tier: 'Tier 2 - Reasoning Engine',
-        provider: 'Google Gemini',
-        modelId: 'gemini-4-hydrogen',
         routingReason: `Attendance projection advisory (${lang.toUpperCase()})`,
         groundedContextSummary: 'attendance_projection() RPC (zero-PII numeric stats)',
-        fallbackChars: { inputChars: 420, outputChars: 240 },
       },
       async ({ simulateFailover }) => {
         const { data: projData } = await supabase.rpc('attendance_projection');
@@ -108,45 +153,42 @@ async function invokeAttendanceNudge(
           risk_level: c.risk_level,
         }));
 
-        const targetLang = lang === 'hi' ? 'Hindi (Devanagari script)' : 'English';
-        const systemPrompt = [
-          `You are a kind, supportive university attendance advisor writing in ${targetLang}.`,
-          'Given ONLY numeric attendance statistics per course_code, return strict JSON matching:',
-          '{"message": string, "action_plan": string[]}',
-          'Constraints:',
-          '- "message" must be warm, encouraging, concise, and strictly under 400 characters.',
-          '- "action_plan" must contain at most 3 short, practical bullet items.',
-          '- Use only the exact numbers and course codes provided; do not invent names or figures.',
-        ].join('\n');
-        const prompt = JSON.stringify({ courses: urgentCourses });
-
         const { data, error } = await supabase.functions.invoke('ai-router', {
           body: {
-            prompt,
-            systemPrompt,
-            tier: 'auto',
+            feature: 'attendance_nudge',
+            language: lang,
+            payload: urgentCourses,
             simulateFailover,
           },
         });
 
-        if (error || data?.error) {
-          let msg = data?.error ?? error?.message ?? 'Unable to load attendance advice';
-          const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
-          if (!data?.error && ctx && typeof ctx.json === 'function') {
-            try {
-              const parsed = await ctx.json();
-              if (parsed?.error) msg = parsed.error;
-            } catch {
-              // ignore parse error
-            }
-          }
-          throw new Error(msg);
+        const fallback = buildLocalAttendanceFallback(urgentCourses, lang);
+        if (error || data?.error || !data?.text) {
+          const fallbackTelemetry: TrackCallTelemetryOverride = {
+            tier: 'Tier 3 - Failover Backup',
+            provider: 'Client Fallback Template',
+            modelId: 'deterministic-template',
+            status: 'Failover Triggered',
+            failoverReason: data?.error ?? error?.message ?? 'ai-router unavailable',
+            fallbackChars: { inputChars: JSON.stringify(urgentCourses).length, outputChars: fallback.message.length },
+          };
+          return withAITelemetry<NudgeResponse>(
+            {
+              source: 'fallback',
+              language: lang,
+              message: fallback.message,
+              action_plan: fallback.action_plan,
+              courses: projRows,
+              telemetry: fallbackTelemetry,
+            },
+            fallbackTelemetry
+          );
         }
 
-        const rawText = String(data?.text ?? '').trim();
-        let message = rawText;
-        let action_plan: string[] = [];
-        let source: 'llm' | 'fallback' = 'llm';
+        const rawText = String(data.text).trim();
+        let message = fallback.message;
+        let action_plan = fallback.action_plan;
+        let source: 'llm' | 'fallback' = data.source === 'fallback' ? 'fallback' : 'llm';
 
         try {
           const parsed = JSON.parse(rawText) as { message?: string; action_plan?: string[] };
@@ -155,31 +197,41 @@ async function invokeAttendanceNudge(
             action_plan = Array.isArray(parsed.action_plan)
               ? parsed.action_plan.filter((s): s is string => typeof s === 'string').slice(0, 3)
               : [];
+          } else {
+            source = 'fallback';
           }
         } catch {
-          if (!message) {
+          if (rawText) {
+            message = rawText;
+          } else {
             source = 'fallback';
-            message =
-              lang === 'hi'
-                ? 'आपकी उपस्थिति रिपोर्ट तैयार है। कृपया 75% बनाए रखने के लिए नियमित कक्षाएं लें।'
-                : 'Your attendance projection is ready. Stay consistent to maintain 75%+ across your courses.';
           }
         }
 
+        const telemetry = data.telemetry as TrackCallTelemetryOverride | undefined;
         const result: NudgeResponse = {
           source,
           language: lang,
           message,
           action_plan,
           courses: projRows,
-          telemetry: data?.telemetry as TrackCallTelemetryOverride | undefined,
+          telemetry,
         };
-        return withAITelemetry(result, data?.telemetry as TrackCallTelemetryOverride | undefined);
+        return withAITelemetry(result, telemetry);
       }
     );
     return { payload };
   } catch (err) {
-    return { errMsg: err instanceof Error ? err.message : 'Unable to load attendance advice' };
+    const fallback = buildLocalAttendanceFallback([], lang);
+    return {
+      payload: {
+        source: 'fallback',
+        language: lang,
+        message: err instanceof Error ? `${fallback.message}` : fallback.message,
+        action_plan: fallback.action_plan,
+        courses: [],
+      },
+    };
   }
 }
 

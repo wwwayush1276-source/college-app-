@@ -38,9 +38,9 @@ export interface AITelemetryLog {
 
 export interface TrackCallMeta {
   featureName: string;
-  tier: AITier;
-  provider: string;
-  modelId: string;
+  tier?: AITier;
+  provider?: string;
+  modelId?: string;
   routingReason?: string;
   groundedContextSummary?: string;
   fallbackChars?: UsageFallbackChars;
@@ -198,21 +198,16 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const finalResult = tagged ? rawReturn.result : rawReturn;
         const ov = tagged ? rawReturn.telemetry : undefined;
 
-        const effectiveModelId =
-          ov?.modelId ?? (failoverActive ? 'gpt-6.2-sol' : meta.modelId);
+        const effectiveModelId = ov?.modelId ?? meta.modelId ?? 'unavailable';
         const pricing = resolveModelPricing(effectiveModelId);
 
         const effectiveTier: AITier =
           ov?.tier ??
-          (failoverActive
-            ? 'Tier 3 - Failover Backup'
-            : pricing.tier === 'Comparison Baseline'
-            ? meta.tier
-            : pricing.tier);
+          meta.tier ??
+          (pricing.tier === 'Comparison Baseline' ? 'Tier 1 - Fast Router' : pricing.tier);
 
-        const effectiveProvider = ov?.provider ?? pricing.provider ?? meta.provider;
-        const effectiveStatus: AICallStatus =
-          ov?.status ?? (failoverActive ? 'Failover Triggered' : 'Primary OK');
+        const effectiveProvider = ov?.provider ?? meta.provider ?? 'unavailable';
+        const effectiveStatus: AICallStatus = ov?.status ?? 'Primary OK';
 
         const normalized = normalizeUsage(
           ov?.rawUsage,
@@ -231,11 +226,7 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
           provider: effectiveProvider,
           modelId: effectiveModelId,
           status: effectiveStatus,
-          failoverReason:
-            ov?.failoverReason ??
-            (failoverActive
-              ? 'Judge Mode "Simulate Primary Failover" active — routed via Tier 3 backup'
-              : undefined),
+          failoverReason: ov?.failoverReason,
           latencyMs,
           tokens: {
             uncachedInput: normalized.uncachedInputTokens,
@@ -263,7 +254,7 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       } catch (err) {
         const latencyMs = Math.max(1, Math.round(performance.now() - t0));
         const normalized = normalizeUsage(undefined, meta.fallbackChars);
-        const modelId = failoverActive ? 'gpt-6.2-sol' : meta.modelId;
+        const modelId = meta.modelId ?? 'unavailable';
         const cost = calculateCallCost(modelId, normalized);
 
         const errorEntry: AITelemetryLog = {
@@ -273,8 +264,8 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
               : `ai-err-${Date.now()}`,
           timestamp: new Date().toISOString(),
           featureName: meta.featureName,
-          tier: failoverActive ? 'Tier 3 - Failover Backup' : meta.tier,
-          provider: meta.provider,
+          tier: meta.tier ?? 'Tier 3 - Failover Backup',
+          provider: meta.provider ?? 'unavailable',
           modelId,
           status: 'Error',
           failoverReason: err instanceof Error ? err.message : 'AI invocation failed',

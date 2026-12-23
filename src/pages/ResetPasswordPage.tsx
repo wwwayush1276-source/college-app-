@@ -110,18 +110,27 @@ export const ResetPasswordPage: React.FC = () => {
 
     setSubmitting(true);
     const { data: sessionData } = await supabase.auth.getSession();
-    const needsFlagClear = Boolean(sessionData.session?.user?.user_metadata?.must_change_password);
+    const needsFlagClear = Boolean(sessionData.session?.user?.app_metadata?.must_change_password);
 
-    const { error } = await supabase.auth.updateUser(
-      needsFlagClear
-        ? { password: parsed.data.password, data: { must_change_password: false } }
-        : { password: parsed.data.password }
-    );
+    const { error } = await supabase.auth.updateUser({
+      password: parsed.data.password,
+    });
 
     if (error) {
       setSubmitting(false);
       setErrMsg(error.message);
       return;
+    }
+
+    if (needsFlagClear) {
+      const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
+        body: {},
+      });
+      if (clrErr || clrData?.error) {
+        setSubmitting(false);
+        setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password reset, but failed to clear first-login flag.');
+        return;
+      }
     }
 
     const destination = await resolveLoginDestination();

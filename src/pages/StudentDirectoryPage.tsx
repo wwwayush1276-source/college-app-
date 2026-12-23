@@ -330,7 +330,11 @@ export const StudentDirectoryPage: React.FC = () => {
   const handleExportCurrentPageCsv = () => {
     if (rows.length === 0) return;
     const headers = ['roll_number', 'full_name', 'email', 'branch', 'semester', 'cgpa', 'attendance_pct', 'fee_status', 'status'];
-    const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const escape = (v: unknown) => {
+      const str = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csvLines = [
       headers.join(','),
       ...rows.map((r) => headers.map((h) => escape(r[h as keyof StudentRecord])).join(',')),
@@ -396,6 +400,7 @@ export const StudentDirectoryPage: React.FC = () => {
     setAskError(null);
 
     let data: {
+      source?: 'llm' | 'fallback';
       filters?: {
         branch?: string;
         semester?: number;
@@ -408,75 +413,73 @@ export const StudentDirectoryPage: React.FC = () => {
     };
 
     try {
-      const systemPrompt = [
-        'Convert the user student-directory question into a JSON object with ONLY the applicable keys from this allow-list:',
-        '{ "branch"?: string, "semester"?: integer 1..12, "fee_status"?: "paid"|"partial"|"pending"|"overdue", "max_attendance_pct"?: number 0..100, "search"?: string }',
-        'Return ONLY valid JSON with no markdown, no explanation, and no unknown keys. Omit keys not mentioned.',
-      ].join('\n');
-
       data = await trackAICall(
         {
           featureName: 'Ask Campus (Intent Router)',
-          tier: 'Tier 1 - Fast Router',
-          provider: 'Groq',
-          modelId: 'gpt-6-luna',
           routingReason: 'Structured JSON filter intent -> search_students_paginated RPC',
           groundedContextSummary: 'Allow-listed Zod schema only (0 student rows sent to LLM)',
-          fallbackChars: { inputChars: systemPrompt.length + q.length, outputChars: 110 },
         },
         async ({ simulateFailover }) => {
           const { data: fnData, error } = await supabase.functions.invoke('ai-router', {
             body: {
-              prompt: q,
-              systemPrompt,
-              tier: 'auto',
+              feature: 'ask_campus',
+              payload: q,
               simulateFailover,
             },
           });
 
-          if (error || fnData?.error) {
-            let msg = fnData?.error ?? error?.message ?? 'I could not understand that, try rephrasing.';
-            const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
-            if (!fnData?.error && ctx && typeof ctx.json === 'function') {
-              try {
-                const parsed = await ctx.json();
-                if (parsed?.error) msg = parsed.error;
-              } catch {
-                // ignore parse failure
-              }
+          let filters: {
+            branch?: string;
+            semester?: number;
+            fee_status?: FeeStatus;
+            max_attendance_pct?: number;
+            search?: string;
+          } = {};
+          let source: 'llm' | 'fallback' = fnData?.source === 'fallback' ? 'fallback' : 'llm';
+          let telemetry = fnData?.telemetry as TrackCallTelemetryOverride | undefined;
+
+          if (error || fnData?.error || !fnData?.text) {
+            source = 'fallback';
+            telemetry = {
+              tier: 'Tier 3 - Failover Backup',
+              provider: 'Deterministic Template',
+              modelId: 'deterministic-template',
+              status: 'Failover Triggered',
+              failoverReason: fnData?.error ?? error?.message ?? 'ai-router unavailable',
+              fallbackChars: { inputChars: q.length, outputChars: 2 },
+            };
+          } else {
+            const rawText = String(fnData.text).trim();
+            try {
+              const parsedFilters = JSON.parse(rawText) as Record<string, unknown>;
+              filters = {
+                branch: typeof parsedFilters.branch === 'string' ? parsedFilters.branch : undefined,
+                semester:
+                  typeof parsedFilters.semester === 'number' &&
+                  parsedFilters.semester >= 1 &&
+                  parsedFilters.semester <= 12
+                    ? Math.trunc(parsedFilters.semester)
+                    : undefined,
+                fee_status:
+                  parsedFilters.fee_status === 'paid' ||
+                  parsedFilters.fee_status === 'partial' ||
+                  parsedFilters.fee_status === 'pending' ||
+                  parsedFilters.fee_status === 'overdue'
+                    ? (parsedFilters.fee_status as FeeStatus)
+                    : undefined,
+                max_attendance_pct:
+                  typeof parsedFilters.max_attendance_pct === 'number' &&
+                  parsedFilters.max_attendance_pct >= 0 &&
+                  parsedFilters.max_attendance_pct <= 100
+                    ? parsedFilters.max_attendance_pct
+                    : undefined,
+                search: typeof parsedFilters.search === 'string' ? parsedFilters.search : undefined,
+              };
+            } catch {
+              source = 'fallback';
+              filters = {};
             }
-            throw new Error(msg);
           }
-
-          const rawText = String(fnData?.text ?? '').trim();
-          let parsedFilters: Record<string, unknown> = {};
-          try {
-            parsedFilters = JSON.parse(rawText) as Record<string, unknown>;
-          } catch {
-            throw new Error('I could not understand that, try rephrasing.');
-          }
-
-          const filters = {
-            branch: typeof parsedFilters.branch === 'string' ? parsedFilters.branch : undefined,
-            semester:
-              typeof parsedFilters.semester === 'number' && parsedFilters.semester >= 1 && parsedFilters.semester <= 12
-                ? Math.trunc(parsedFilters.semester)
-                : undefined,
-            fee_status:
-              parsedFilters.fee_status === 'paid' ||
-              parsedFilters.fee_status === 'partial' ||
-              parsedFilters.fee_status === 'pending' ||
-              parsedFilters.fee_status === 'overdue'
-                ? (parsedFilters.fee_status as FeeStatus)
-                : undefined,
-            max_attendance_pct:
-              typeof parsedFilters.max_attendance_pct === 'number' &&
-              parsedFilters.max_attendance_pct >= 0 &&
-              parsedFilters.max_attendance_pct <= 100
-                ? parsedFilters.max_attendance_pct
-                : undefined,
-            search: typeof parsedFilters.search === 'string' ? parsedFilters.search : undefined,
-          };
 
           const { data: rpcResults, error: rpcErr } = await supabase.rpc('search_students_paginated', {
             p_search: filters.search ?? null,
@@ -494,16 +497,17 @@ export const StudentDirectoryPage: React.FC = () => {
           if (rpcErr) throw new Error(rpcErr.message);
 
           const combined = {
+            source,
             filters,
             results: rpcResults as SearchResponse,
-            telemetry: fnData?.telemetry as TrackCallTelemetryOverride | undefined,
+            telemetry,
           };
-          return withAITelemetry(combined, fnData?.telemetry as TrackCallTelemetryOverride | undefined);
+          return withAITelemetry(combined, telemetry);
         }
       );
     } catch (err) {
       setAskingCampus(false);
-      setAskError(err instanceof Error ? err.message : 'I could not understand that, try rephrasing.');
+      setAskError(err instanceof Error ? err.message : 'Unable to load student directory.');
       return;
     }
 
@@ -523,7 +527,13 @@ export const StudentDirectoryPage: React.FC = () => {
     if (filters.max_attendance_pct !== undefined) parts.push(`Attendance < ${filters.max_attendance_pct}%`);
     if (filters.fee_status) parts.push(`Fee Status = ${filters.fee_status}`);
     if (filters.search) parts.push(`Search = "${filters.search}"`);
-    setInterpretedSummary(parts.length > 0 ? parts.join(', ') : 'All students (no filter constraints)');
+    setInterpretedSummary(
+      data?.source === 'fallback'
+        ? 'AI router fallback active — showing unfiltered directory (no filters applied)'
+        : parts.length > 0
+        ? parts.join(', ')
+        : 'All students (no filter constraints)'
+    );
 
     const nextSearch = filters.search ?? '';
     const nextBranch = filters.branch ?? '';
@@ -1016,8 +1026,9 @@ export const StudentDirectoryPage: React.FC = () => {
               {newStu.create_login && (
                 <input
                   type="password"
+                  minLength={10}
                   aria-label="Initial password"
-                  placeholder="Initial Password (leave blank to auto-generate)"
+                  placeholder="Initial Password (min 10 chars, or blank to auto-generate)"
                   value={newStu.password}
                   onChange={(e) => setNewStu({ ...newStu, password: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border cos-border cos-surface-muted text-sm"

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmDialogProps {
@@ -9,7 +9,10 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
-  onConfirm: () => void;
+  requiredText?: string;
+  requiredTextLabel?: string;
+  hideConfirmUntilMatch?: boolean;
+  onConfirm: (typedValue?: string) => void;
   onCancel: () => void;
 }
 
@@ -21,9 +24,19 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelLabel = 'Cancel',
   danger = true,
   busy = false,
+  requiredText,
+  requiredTextLabel,
+  hideConfirmUntilMatch = false,
   onConfirm,
   onCancel,
 }) => {
+  const inputId = useId();
+  const [typedText, setTypedText] = useState('');
+
+  useEffect(() => {
+    if (open) setTypedText('');
+  }, [open, requiredText]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -34,6 +47,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   }, [open, busy, onCancel]);
 
   if (!open) return null;
+
+  const isMatch = !requiredText || typedText === requiredText;
+  const showConfirmButton = !requiredText || !hideConfirmUntilMatch || isMatch;
 
   return (
     <div
@@ -73,6 +89,25 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           {message}
         </p>
 
+        {requiredText && (
+          <div className="space-y-1.5">
+            <label htmlFor={inputId} className="block text-xs font-semibold">
+              {requiredTextLabel ?? `Type "${requiredText}" to confirm`}
+            </label>
+            <input
+              id={inputId}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              disabled={busy}
+              value={typedText}
+              onChange={(e) => setTypedText(e.target.value)}
+              placeholder={requiredText}
+              className="w-full px-3.5 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm font-mono-code outline-none"
+            />
+          </div>
+        )}
+
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
@@ -82,16 +117,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           >
             {cancelLabel}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onConfirm}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60 ${
-              danger ? 'cos-alert-danger border' : 'cos-primary-bg'
-            }`}
-          >
-            {busy ? 'Processing…' : confirmLabel}
-          </button>
+          {showConfirmButton && (
+            <button
+              type="button"
+              disabled={busy || !isMatch}
+              onClick={() => onConfirm(typedText)}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                danger ? 'cos-alert-danger border' : 'cos-primary-bg'
+              }`}
+            >
+              {busy ? 'Processing…' : confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>

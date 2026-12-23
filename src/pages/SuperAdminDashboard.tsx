@@ -148,12 +148,18 @@ export const SuperAdminDashboard: React.FC = () => {
     setConfirmDeleteCollege(t);
   };
 
-  const executeDeleteCollege = async () => {
+  const executeDeleteCollege = async (typedSlug?: string) => {
     if (!confirmDeleteCollege) return;
     setFormErr(null);
     setDeletingCollege(true);
+    const requestId = crypto.randomUUID();
     const { data, error } = await supabase.functions.invoke('manage-users', {
-      body: { action: 'delete_college', target_tenant_id: confirmDeleteCollege.id },
+      body: {
+        action: 'delete_college',
+        target_tenant_id: confirmDeleteCollege.id,
+        request_id: requestId,
+        confirm: `${(typedSlug ?? '').trim()}:${requestId}`,
+      },
     });
     setDeletingCollege(false);
     if (error || data?.error) {
@@ -166,12 +172,17 @@ export const SuperAdminDashboard: React.FC = () => {
     await loadData();
   };
 
-  const executeClearAllRegistrations = async () => {
+  const executeClearAllRegistrations = async (typedPhrase?: string) => {
     setFormErr(null);
     setSuccessMsg(null);
     setClearingAll(true);
+    const requestId = crypto.randomUUID();
     const { data, error } = await supabase.functions.invoke('manage-users', {
-      body: { action: 'clear_all_registrations', confirm: 'CLEAR_ALL_REGISTRATIONS' },
+      body: {
+        action: 'clear_all_registrations',
+        request_id: requestId,
+        confirm: `${(typedPhrase ?? '').trim()}:${requestId}`,
+      },
     });
     setClearingAll(false);
     setConfirmClearAll(false);
@@ -516,8 +527,9 @@ export const SuperAdminDashboard: React.FC = () => {
                 <input
                   required
                   type="password"
+                  minLength={10}
                   aria-label="Initial college admin password"
-                  placeholder="Admin Password (min 8 chars)"
+                  placeholder="Admin Password (min 10 chars)"
                   value={form.admin_password}
                   onChange={(e) => setForm({ ...form, admin_password: e.target.value })}
                   className="px-3 py-2 rounded-xl cos-surface border cos-border text-sm"
@@ -682,6 +694,10 @@ export const SuperAdminDashboard: React.FC = () => {
             : ''
         }
         confirmLabel="Delete College"
+        requiredText={confirmDeleteCollege?.slug}
+        requiredTextLabel={
+          confirmDeleteCollege ? `Type "${confirmDeleteCollege.slug}" to enable Delete College` : undefined
+        }
         busy={deletingCollege}
         onCancel={() => setConfirmDeleteCollege(null)}
         onConfirm={executeDeleteCollege}
@@ -692,6 +708,9 @@ export const SuperAdminDashboard: React.FC = () => {
         title="Clear All College Registrations"
         message="Permanently delete all registered colleges, pending/past registration requests, and tenant accounts (students, faculty, and college admins)? Your Platform Super Admin account and panel stay untouched, and no user PII is read or returned."
         confirmLabel="Clear All Registrations"
+        requiredText="WIPE-ALL"
+        requiredTextLabel='Type "WIPE-ALL" to reveal the Clear All Registrations button'
+        hideConfirmUntilMatch
         busy={clearingAll}
         onCancel={() => setConfirmClearAll(false)}
         onConfirm={executeClearAllRegistrations}

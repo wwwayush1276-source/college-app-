@@ -33,7 +33,7 @@ loadEnvFile('.env.local');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'CampusOS2026!';
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
 const EACH_10K = process.argv.includes('--each-10k');
 const CHUNK_SIZE = 500;
 
@@ -41,6 +41,14 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   console.error(
     'Missing required environment variables: SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.\n' +
       'Never expose SUPABASE_SERVICE_ROLE_KEY in VITE_* variables.'
+  );
+  process.exit(1);
+}
+
+if (!DEMO_PASSWORD || !DEMO_PASSWORD.trim()) {
+  console.error(
+    'Missing required environment variable: DEMO_PASSWORD.\n' +
+      'Set DEMO_PASSWORD (dev-only password) before running scripts/seed_10k.mjs.'
   );
   process.exit(1);
 }

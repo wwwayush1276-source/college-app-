@@ -20,7 +20,7 @@ CampusOS is a multi-tenant, white-label college operating system built with **Vi
      - **Students**: Read only their own record, attendance, grades, and fees.
      - **Faculty**: Scoped to students enrolled in their assigned courses for directory, attendance, and grading.
      - **Super Admin Privacy Boundary**: Manages colleges, onboarding requests (`college_requests`), status (`active`/`suspended`), and aggregate stats (`get_platform_college_stats`) while **explicitly blocked by RLS from reading individual student PII/grades/fees**.
-   - **Zod-Validated Edge Functions**: `bulk-import-students`, `manage-users`, `update-tenant-branding`, and `request-college`.
+   - **Zod-Validated Edge Functions**: `ai-router`, `bulk-import-students`, `complete-password-change`, `manage-users`, `update-tenant-branding`, and `request-college`.
 
 3. **10,000+ Student Scale (`supabase/migrations/0002` & `0005`)**
    - Composite B-tree indexes + `pg_trgm` GIN indexes on `full_name`, `roll_number`, and `email`.
@@ -56,11 +56,21 @@ CampusOS is a multi-tenant, white-label college operating system built with **Vi
 1. Create a new project at [supabase.com](https://supabase.com).
 2. Run the SQL files in `supabase/migrations/` in numeric order (`0001` through `0005`) in the **Supabase SQL Editor**.
    - For local/demo testing only (never in production), you can run `supabase/seed.sql` or `node scripts/seed_10k.mjs` (using `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`) to populate 3 sample colleges and 10,000+ students.
-3. Deploy Edge Functions and set required secrets (`RESEND_API_KEY`, `SUPER_ADMIN_EMAIL`, `APP_URL` for `request-college` emails):
+3. Deploy Edge Functions and set required secrets:
    ```bash
    npx supabase link --project-ref YOUR_PROJECT_REF
-   npx supabase functions deploy bulk-import-students manage-users update-tenant-branding request-college
+   npx supabase functions deploy ai-router bulk-import-students complete-password-change manage-users update-tenant-branding request-college
    ```
+   - `request-college` secrets: `RESEND_API_KEY`, `SUPER_ADMIN_EMAIL`, `APP_URL`.
+   - `ai-router` secrets (read strictly from `Deno.env`):
+     - `LLM_API_KEY` — Primary provider API key (required for live LLM responses; falls back cleanly to deterministic templates / empty filters if omitted)
+     - `LLM_MODEL` — Primary model ID (e.g., `gemini-2.5-flash` or `llama-3.3-70b-versatile`)
+     - `LLM_API_URL` *(optional)* — OpenAI-compatible chat completions endpoint override for the primary provider
+     - `LLM_PROVIDER` *(optional)* — Provider display label override
+     - `LLM_FAILOVER_API_KEY` *(optional)* — Separate API key for the failover provider (defaults to `LLM_API_KEY`)
+     - `LLM_FAILOVER_MODEL` *(or `LLM_FALLBACK_MODEL`, optional)* — Secondary model used when primary fails, times out (15s), or admin `simulateFailover` is enabled
+     - `LLM_FAILOVER_API_URL` *(optional)* — Endpoint override for the failover provider
+     - `LLM_FAILOVER_PROVIDER` *(optional)* — Display label override for the failover provider
 4. Disable public self-signup on your hosted project in **Supabase Dashboard -> Authentication -> Providers -> Email -> Allow new users to sign up** (turn **off**). All accounts are provisioned by admins via the `manage-users` Edge Function (`supabase/config.toml` already sets `enable_signup = false` for local dev).
 5. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`, then run `npm run dev`.
 

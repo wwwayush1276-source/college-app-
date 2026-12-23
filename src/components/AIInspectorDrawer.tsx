@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAITelemetry, type AITelemetryLog } from '../context/AITelemetryContext';
-import type { AICallStatus, AITier } from '../lib/aiTelemetry';
+import { BASELINE_COMPARISON_LABEL, type AICallStatus, type AITier } from '../lib/aiTelemetry';
 
 function tierBadgeClasses(tier: AITier): string {
   switch (tier) {
@@ -80,6 +80,7 @@ const TimelineCard: React.FC<{ log: AITelemetryLog }> = ({ log }) => {
         <span>
           {log.tokens.uncachedInput} / {log.tokens.cached} / {log.tokens.output}
           {log.tokens.thinking > 0 ? ` (+${log.tokens.thinking} think)` : ''}
+          {log.tokens.isEstimated ? ' (estimated)' : ''}
         </span>
         <span className="text-slate-600 mx-1.5">|</span>
         <span>{log.cacheHitRatePercent.toFixed(1)}% hit</span>
@@ -105,10 +106,10 @@ const TimelineCard: React.FC<{ log: AITelemetryLog }> = ({ log }) => {
             </div>
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px]">
-                Savings vs Flagship ($8/$40)
+                {BASELINE_COMPARISON_LABEL}
               </span>
               <div className="text-emerald-300 font-mono">
-                {log.savingsPercent.toFixed(1)}% (naive ${log.naiveCostUsd.toFixed(6)})
+                {log.savingsPercent.toFixed(1)}% (assumed baseline ${log.naiveCostUsd.toFixed(6)})
               </div>
             </div>
           </div>
@@ -293,7 +294,7 @@ export const AIInspectorDrawer: React.FC = () => {
               <span className="font-mono font-bold text-slate-100">{kpis.totalCostFormatted}</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-semibold text-[10px]">
                 <Sparkles className="h-3 w-3" />
-                {kpis.totalSavingsPercent.toFixed(1)}% saved vs. flagship
+                {kpis.totalSavingsPercent.toFixed(1)}% {BASELINE_COMPARISON_LABEL}
               </span>
             </div>
           </div>

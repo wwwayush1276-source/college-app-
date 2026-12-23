@@ -30,12 +30,20 @@ export const SetNewPasswordPage: React.FC = () => {
     setSubmitting(true);
     const { error } = await supabase.auth.updateUser({
       password: parsed.data.password,
-      data: { must_change_password: false },
     });
 
     if (error) {
       setSubmitting(false);
       setErrMsg(error.message);
+      return;
+    }
+
+    const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
+      body: {},
+    });
+    if (clrErr || clrData?.error) {
+      setSubmitting(false);
+      setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password saved, but failed to finalize account state.');
       return;
     }
 

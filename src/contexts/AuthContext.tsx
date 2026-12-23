@@ -227,6 +227,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshUser = useCallback(async () => {
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    if (refreshed.session) {
+      setSession(refreshed.session);
+      setUser(refreshed.session.user);
+      return;
+    }
     const { data } = await supabase.auth.getUser();
     if (data.user) {
       setUser(data.user);
@@ -234,13 +240,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const appMeta = (user?.app_metadata ?? {}) as Record<string, unknown>;
-  const userMeta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const role = (appMeta.role as AppRole | undefined) ?? profile?.role ?? null;
   const tenantId =
     ((appMeta.college_id ?? appMeta.tenant_id) as string | null | undefined) ??
     profile?.college_id ??
     null;
-  const mustChangePassword = Boolean(userMeta.must_change_password);
+  const mustChangePassword = Boolean(appMeta.must_change_password);
 
   return (
     <AuthContext.Provider

@@ -54,11 +54,9 @@ export const ChangePasswordCard: React.FC<{
       return;
     }
 
-    const { error } = await supabase.auth.updateUser(
-      mustChangePassword
-        ? { password: parsed.data.password, data: { must_change_password: false } }
-        : { password: parsed.data.password }
-    );
+    const { error } = await supabase.auth.updateUser({
+      password: parsed.data.password,
+    });
     if (error) {
       setSaving(false);
       setErrMsg(error.message);
@@ -66,6 +64,14 @@ export const ChangePasswordCard: React.FC<{
     }
 
     if (mustChangePassword) {
+      const { data: clrData, error: clrErr } = await supabase.functions.invoke('complete-password-change', {
+        body: {},
+      });
+      if (clrErr || clrData?.error) {
+        setSaving(false);
+        setErrMsg(clrData?.error ?? clrErr?.message ?? 'Password changed, but failed to clear first-login flag.');
+        return;
+      }
       await refreshUser();
     }
     setSaving(false);

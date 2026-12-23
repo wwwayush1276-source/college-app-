@@ -7,7 +7,7 @@ const CreateStudentSchema = z.object({
   action: z.literal('create_student'),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
-  password: z.string().min(8).max(72).optional(),
+  password: z.string().min(10).max(72).optional(),
   roll_number: z.string().trim().min(3).max(32),
   branch: z.string().trim().min(2).max(80),
   enrollment_year: z.coerce.number().int().min(1990).max(2100),
@@ -19,7 +19,7 @@ const CreateFacultySchema = z.object({
   action: z.literal('create_faculty'),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
-  password: z.string().min(8).max(72),
+  password: z.string().min(10).max(72),
   department: z.string().trim().min(2).max(80),
 });
 
@@ -42,7 +42,7 @@ const OnboardCollegeSchema = z.object({
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']).default('dm_sans_inter'),
   admin_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().email().max(160),
-  admin_password: z.string().min(8).max(72),
+  admin_password: z.string().min(10).max(72),
 });
 
 const ToggleTenantStatusSchema = z.object({
@@ -59,11 +59,14 @@ const DeleteStudentSchema = z.object({
 const DeleteCollegeSchema = z.object({
   action: z.literal('delete_college'),
   target_tenant_id: z.string().uuid(),
+  request_id: z.string().uuid(),
+  confirm: z.string().min(1),
 });
 
 const ClearAllRegistrationsSchema = z.object({
   action: z.literal('clear_all_registrations'),
-  confirm: z.literal('CLEAR_ALL_REGISTRATIONS'),
+  request_id: z.string().uuid(),
+  confirm: z.string().min(1),
 });
 
 const PRESET_PALETTES = {
@@ -136,7 +139,7 @@ Deno.serve(async (req) => {
           password: pwd,
           email_confirm: true,
           app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'student' },
-          user_metadata: { full_name: input.full_name, must_change_password: true },
+          user_metadata: { full_name: input.full_name },
         });
         if (userErr || !createdUser.user) {
           return jsonResponse({ error: userErr?.message ?? 'Failed to create auth user' }, 400);
@@ -252,7 +255,7 @@ Deno.serve(async (req) => {
         password: input.password,
         email_confirm: true,
         app_metadata: { college_id: auth.collegeId, tenant_id: auth.collegeId, role: 'faculty' },
-        user_metadata: { full_name: input.full_name, must_change_password: true },
+        user_metadata: { full_name: input.full_name },
       });
       if (userErr || !createdUser.user) {
         return jsonResponse({ error: userErr?.message ?? 'Failed to create faculty account' }, 400);
@@ -323,8 +326,13 @@ Deno.serve(async (req) => {
         email: input.admin_email.toLowerCase(),
         password: input.admin_password,
         email_confirm: true,
-        app_metadata: { college_id: college.id, tenant_id: college.id, role: 'college_admin' },
-        user_metadata: { full_name: input.admin_name, must_change_password: true },
+        app_metadata: {
+          college_id: college.id,
+          tenant_id: college.id,
+          role: 'college_admin',
+          must_change_password: true,
+        },
+        user_metadata: { full_name: input.admin_name },
       });
 
       if (userErr || !adminUser.user) {
@@ -419,6 +427,10 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: fetchErr?.message ?? 'College not found' }, 404);
       }
 
+      if (input.confirm !== `${college.slug}:${input.request_id}`) {
+        return jsonResponse({ error: 'Confirmation slug does not match target college' }, 400);
+      }
+
       const [{ data: profiles }, { data: students }] = await Promise.all([
         auth.adminClient.from('profiles').select('id').eq('college_id', college.id),
         auth.adminClient
@@ -474,7 +486,16 @@ Deno.serve(async (req) => {
       if (auth.role !== 'super_admin' || auth.collegeId !== null) {
         return jsonResponse({ error: 'Super Admin privileges required' }, 403);
       }
-      ClearAllRegistrationsSchema.parse(body);
+      if (Deno.env.get('ALLOW_PLATFORM_WIPE') !== 'true') {
+        return jsonResponse(
+          { error: 'Platform wipe is disabled (ALLOW_PLATFORM_WIPE secret must be "true").' },
+          403
+        );
+      }
+      const input = ClearAllRegistrationsSchema.parse(body);
+      if (input.confirm !== `WIPE-ALL:${input.request_id}`) {
+        return jsonResponse({ error: 'Invalid confirmation token for platform wipe' }, 400);
+      }
 
       const [
         { count: reqCount, error: reqCountErr },

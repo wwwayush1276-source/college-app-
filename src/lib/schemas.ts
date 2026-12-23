@@ -38,10 +38,17 @@ export const StudentCsvRowSchema = z.object({
   guardian_name: z.string().trim().max(120).optional(),
 });
 
+export const MIN_PASSWORD_LENGTH = 10;
+
+export const PasswordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(72, 'Password must be 72 characters or fewer');
+
 export const CreateStudentSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
-  password: z.string().min(8).max(72).optional().or(z.literal('')),
+  password: PasswordSchema.optional().or(z.literal('')),
   roll_number: z.string().trim().min(3).max(32),
   branch: z.string().trim().min(2).max(80),
   enrollment_year: z.coerce.number().int().min(1990).max(2100),
@@ -167,7 +174,7 @@ export const OnboardCollegeSchema = z.object({
   font_pairing: z.enum(['jakarta_mono', 'merriweather_source', 'dm_sans_inter']),
   admin_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().email().max(160),
-  admin_password: z.string().min(8).max(72),
+  admin_password: PasswordSchema,
 });
 
 export const RequestCollegeSchema = z.object({
@@ -189,10 +196,7 @@ export const ForgotPasswordSchema = z.object({
 
 export const PasswordUpdateSchema = z
   .object({
-    password: z
-      .string()
-      .min(10, 'Password must be at least 10 characters')
-      .max(72, 'Password must be 72 characters or fewer'),
+    password: PasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((v) => v.password === v.confirmPassword, {
@@ -206,10 +210,7 @@ export const ChangePasswordWithCurrentSchema = z
       .string()
       .min(1, 'Current password is required')
       .max(72, 'Password must be 72 characters or fewer'),
-    password: z
-      .string()
-      .min(10, 'New password must be at least 10 characters')
-      .max(72, 'Password must be 72 characters or fewer'),
+    password: PasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((v) => v.password === v.confirmPassword, {

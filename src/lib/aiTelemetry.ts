@@ -20,7 +20,13 @@ export interface ModelPricingEntry {
 
 /**
  * Centralized AI pricing table (USD per 1 Million tokens).
+ *
+ * NOTE: These rates are illustrative assumptions only and MUST be verified
+ * against each provider's current official pricing page before relying on cost figures.
  */
+export const BASELINE_COMPARISON_LABEL =
+  'vs a hypothetical flagship model at assumed list prices (illustrative)';
+
 export const AI_PRICING_TABLE: Record<string, ModelPricingEntry> = {
   // Tier 1 (Fast Router / High-Volume)
   'gpt-6-luna': {
@@ -92,19 +98,31 @@ export const AI_PRICING_TABLE: Record<string, ModelPricingEntry> = {
     outputPer1M: 3.96,
   },
 
-  // Comparison Baseline (Naive Uncached Flagship — for savings calculation only)
+  // Illustrative Comparison Baseline (assumed list prices for hypothetical flagship comparison)
   'flagship-baseline': {
     modelId: 'flagship-baseline',
     tier: 'Comparison Baseline',
-    provider: 'Baseline',
+    provider: 'Hypothetical Flagship Baseline (Illustrative)',
     uncachedInputPer1M: 8.00,
     cachedInputPer1M: 8.00,
     outputPer1M: 40.00,
   },
 };
 
+const UNKNOWN_ZERO_PRICING: ModelPricingEntry = {
+  modelId: 'unknown',
+  tier: 'Tier 1 - Fast Router',
+  provider: 'Unknown',
+  uncachedInputPer1M: 0,
+  cachedInputPer1M: 0,
+  outputPer1M: 0,
+};
+
 export function resolveModelPricing(modelId: string): ModelPricingEntry {
   const key = modelId.trim().toLowerCase();
+  if (!key || key === 'deterministic-template' || key === 'unavailable') {
+    return { ...UNKNOWN_ZERO_PRICING, modelId };
+  }
   if (AI_PRICING_TABLE[key]) return AI_PRICING_TABLE[key];
 
   // Runtime aliases when deployed Edge Functions run live vendor model IDs
@@ -117,7 +135,7 @@ export function resolveModelPricing(modelId: string): ModelPricingEntry {
     return AI_PRICING_TABLE['groq-gpt-oss-120b'];
   }
   if (key.includes('sol')) return AI_PRICING_TABLE['gpt-6.2-sol'];
-  return AI_PRICING_TABLE['gpt-6-luna'];
+  return { ...UNKNOWN_ZERO_PRICING, modelId };
 }
 
 export interface NormalizedUsage {
