@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
+import { useAITelemetry } from '../context/AITelemetryContext';
 import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 import { BrandMark } from '../components/BrandMark';
 import { ForgotPasswordSchema } from '../lib/schemas';
@@ -29,6 +30,7 @@ function roleTargetPath(role: string | null | undefined): string {
 export const CollegeLoginPage: React.FC = () => {
   const { college: tenant } = useCollegeTheme();
   const { signInToCollege } = useAuth();
+  const { judgeMode } = useAITelemetry();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -368,7 +370,7 @@ export const CollegeLoginPage: React.FC = () => {
               <span className="text-xs px-3 py-1.5 rounded cos-header-pill font-semibold">
                 Preset: {presetCfg.label}
               </span>
-              <AIInspectorTrigger variant="header-pill" compact />
+              {judgeMode && <AIInspectorTrigger variant="header-pill" compact />}
             </div>
           </div>
         </header>
@@ -410,7 +412,7 @@ export const CollegeLoginPage: React.FC = () => {
           <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded cos-surface-muted cos-text whitespace-nowrap">
             {presetCfg.label}
           </span>
-          <AIInspectorTrigger compact />
+          {judgeMode && <AIInspectorTrigger compact />}
         </div>
 
         <main className="max-w-md w-full mx-auto my-8 space-y-5">
@@ -470,7 +472,7 @@ export const CollegeLoginPage: React.FC = () => {
             <span className="inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-md cos-surface border cos-border cos-primary-text">
               {presetCfg.label}
             </span>
-            <AIInspectorTrigger compact />
+            {judgeMode && <AIInspectorTrigger compact />}
           </div>
         </div>
 
@@ -555,7 +557,7 @@ export const CollegeLoginPage: React.FC = () => {
           <span className="inline-flex items-center text-xs px-3 py-1.5 rounded-md cos-surface border cos-border cos-text-muted">
             {presetCfg.label}
           </span>
-          <AIInspectorTrigger compact />
+          {judgeMode && <AIInspectorTrigger compact />}
         </div>
       </div>
 

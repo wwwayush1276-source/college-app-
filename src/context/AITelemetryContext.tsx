@@ -139,7 +139,7 @@ function loadStoredFailover(): boolean {
 
 function loadStoredJudgeMode(): boolean {
   try {
-    return sessionStorage.getItem(JUDGE_MODE_STORAGE_KEY) === 'true';
+    return localStorage.getItem(JUDGE_MODE_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
@@ -161,10 +161,20 @@ export const AITelemetryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [logs]);
 
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === JUDGE_MODE_STORAGE_KEY) {
+        setJudgeModeState(e.newValue === 'true');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const setJudgeMode = useCallback((next: boolean) => {
     setJudgeModeState(next);
     try {
-      sessionStorage.setItem(JUDGE_MODE_STORAGE_KEY, String(next));
+      localStorage.setItem(JUDGE_MODE_STORAGE_KEY, String(next));
     } catch {
       // ignore
     }

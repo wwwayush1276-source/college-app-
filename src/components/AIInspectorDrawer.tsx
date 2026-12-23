@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
 import { useAITelemetry, type AITelemetryLog } from '../context/AITelemetryContext';
 import { BASELINE_COMPARISON_LABEL, type AICallStatus, type AITier } from '../lib/aiTelemetry';
 import { useFocusTrap } from '../lib/useFocusTrap';
+import { Toast, type ToastState } from './Toast';
 
 function tierBadgeClasses(tier: AITier): string {
   switch (tier) {
@@ -163,7 +164,7 @@ export const AIInspectorTrigger: React.FC<{
     <button
       type="button"
       onClick={toggleDrawer}
-      title="Open Judge Mode AI Telemetry Inspector (Ctrl+Shift+J)"
+      title="Open Judge Mode AI Telemetry Inspector"
       className={
         variant === 'header-pill'
           ? 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg cos-header-pill hover:opacity-90 transition cursor-pointer whitespace-nowrap'
@@ -203,28 +204,37 @@ export const AIInspectorDrawer: React.FC = () => {
     setSimulateFailover,
     drawerOpen,
     setDrawerOpen,
-    toggleDrawer,
     clearLogs,
     exportLogsJson,
   } = useAITelemetry();
   const drawerRef = useRef<HTMLElement>(null);
+  const [judgeToast, setJudgeToast] = useState<ToastState | null>(null);
 
   useFocusTrap(drawerOpen, drawerRef, () => setDrawerOpen(false));
+
+  const toggleJudgeModeWithToast = useCallback(() => {
+    const next = !judgeMode;
+    setJudgeMode(next);
+    setJudgeToast({
+      message: next ? 'Judge Mode on' : 'Judge Mode off',
+      tone: 'success',
+    });
+  }, [judgeMode, setJudgeMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'j') {
         e.preventDefault();
-        toggleDrawer();
+        toggleJudgeModeWithToast();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleDrawer]);
-
-  if (!drawerOpen) return null;
+  }, [toggleJudgeModeWithToast]);
 
   return (
+    <>
+      {drawerOpen && (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="AI Telemetry Inspector">
       <div
         className="fixed inset-0 bg-black/55"
@@ -314,7 +324,8 @@ export const AIInspectorDrawer: React.FC = () => {
                 type="button"
                 role="switch"
                 aria-checked={judgeMode}
-                onClick={() => setJudgeMode(!judgeMode)}
+                title="Toggle Judge Mode (Ctrl+Shift+J)"
+                onClick={toggleJudgeModeWithToast}
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
                   judgeMode ? 'bg-emerald-500' : 'bg-slate-700'
                 }`}
@@ -390,5 +401,8 @@ export const AIInspectorDrawer: React.FC = () => {
         </div>
       </aside>
     </div>
+      )}
+      <Toast toast={judgeToast} onDismiss={() => setJudgeToast(null)} durationMs={2200} />
+    </>
   );
 };

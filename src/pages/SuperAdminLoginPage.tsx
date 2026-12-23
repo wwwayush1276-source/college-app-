@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useAITelemetry } from '../context/AITelemetryContext';
 import { ForgotPasswordSchema } from '../lib/schemas';
 import { supabase } from '../lib/supabase';
 import { applyTenantTheme } from '../theme/applyTheme';
@@ -9,6 +10,7 @@ import { AIInspectorTrigger } from '../components/AIInspectorDrawer';
 
 export const SuperAdminLoginPage: React.FC = () => {
   const { signInSuperAdmin } = useAuth();
+  const { judgeMode } = useAITelemetry();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -65,7 +67,7 @@ export const SuperAdminLoginPage: React.FC = () => {
           <Link to="/" className="inline-flex items-center gap-2 text-xs cos-text-muted hover:cos-text">
             <ArrowLeft className="h-4 w-4" /> Back to College Selector
           </Link>
-          <AIInspectorTrigger compact />
+          {judgeMode && <AIInspectorTrigger compact />}
         </div>
 
         <div className="cos-card p-7 space-y-5">
