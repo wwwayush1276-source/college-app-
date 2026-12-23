@@ -61,6 +61,11 @@ const DeleteCollegeSchema = z.object({
   target_tenant_id: z.string().uuid(),
 });
 
+const ClearAllRegistrationsSchema = z.object({
+  action: z.literal('clear_all_registrations'),
+  confirm: z.literal('CLEAR_ALL_REGISTRATIONS'),
+});
+
 const PRESET_PALETTES = {
   modern_dark: {
     primary: '#6366f1',
@@ -463,6 +468,113 @@ Deno.serve(async (req) => {
       });
 
       return jsonResponse({ deleted: true, auth_users_deleted: deletedAuthUsers });
+    }
+
+    if (body?.action === 'clear_all_registrations') {
+      if (auth.role !== 'super_admin' || auth.collegeId !== null) {
+        return jsonResponse({ error: 'Super Admin privileges required' }, 403);
+      }
+      ClearAllRegistrationsSchema.parse(body);
+
+      const [
+        { count: reqCount, error: reqCountErr },
+        { count: colCount, error: colCountErr },
+        { data: superProfiles, error: spErr },
+        { data: tenantProfiles },
+        { data: studentUsers },
+      ] = await Promise.all([
+        auth.adminClient.from('college_requests').select('id', { count: 'exact', head: true }),
+        auth.adminClient.from('colleges').select('id', { count: 'exact', head: true }),
+        auth.adminClient.from('profiles').select('id').eq('role', 'super_admin'),
+        auth.adminClient.from('profiles').select('id').neq('role', 'super_admin'),
+        auth.adminClient.from('students').select('user_id').not('user_id', 'is', null),
+      ]);
+
+      if (reqCountErr) return jsonResponse({ error: reqCountErr.message }, 400);
+      if (colCountErr) return jsonResponse({ error: colCountErr.message }, 400);
+      if (spErr) return jsonResponse({ error: spErr.message }, 400);
+
+      // Strictly preserve the caller and every super_admin account; collect UUIDs only (zero PII).
+      const superAdminIds = new Set<string>([
+        auth.user.id,
+        ...((superProfiles ?? []).map((p) => p.id).filter(Boolean) as string[]),
+      ]);
+
+      const deleteUserIds = new Set<string>();
+      for (const p of tenantProfiles ?? []) {
+        if (p.id && !superAdminIds.has(p.id)) deleteUserIds.add(p.id);
+      }
+      for (const s of studentUsers ?? []) {
+        if (s.user_id && !superAdminIds.has(s.user_id)) deleteUserIds.add(s.user_id);
+      }
+
+      let page = 1;
+      const perPage = 1000;
+      while (page <= 50) {
+        const { data: usersPage, error: listErr } = await auth.adminClient.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+        if (listErr) return jsonResponse({ error: listErr.message }, 400);
+        const batch = usersPage?.users ?? [];
+        for (const u of batch) {
+          const uRole = (u.app_metadata?.role as string | undefined) ?? '';
+          if (u.id && !superAdminIds.has(u.id) && uRole !== 'super_admin') {
+            deleteUserIds.add(u.id);
+          }
+        }
+        if (batch.length < perPage) break;
+        page += 1;
+      }
+
+      const { error: delReqErr } = await auth.adminClient
+        .from('college_requests')
+        .delete()
+        .not('id', 'is', null);
+      if (delReqErr) return jsonResponse({ error: delReqErr.message }, 400);
+
+      const { error: delColErr } = await auth.adminClient
+        .from('colleges')
+        .delete()
+        .not('id', 'is', null);
+      if (delColErr) return jsonResponse({ error: delColErr.message }, 400);
+
+      const idsToDelete = Array.from(deleteUserIds);
+      let deletedAuthUsers = 0;
+      for (let i = 0; i < idsToDelete.length; i += 10) {
+        const chunk = idsToDelete.slice(i, i + 10);
+        const results = await Promise.allSettled(
+          chunk.map((uid) => auth.adminClient.auth.admin.deleteUser(uid))
+        );
+        for (const r of results) {
+          if (r.status === 'fulfilled' && !r.value.error) {
+            deletedAuthUsers += 1;
+          }
+        }
+      }
+
+      await auth.adminClient.from('audit_logs').insert({
+        college_id: null,
+        actor_user_id: auth.user.id,
+        actor_email: auth.user.email,
+        actor_role: auth.role,
+        action: 'TENANTS_BULK_CLEARED',
+        target_type: 'platform',
+        target_id: null,
+        severity: 'critical',
+        metadata: {
+          colleges_deleted: colCount ?? 0,
+          requests_deleted: reqCount ?? 0,
+          auth_users_deleted: deletedAuthUsers,
+        },
+      });
+
+      return jsonResponse({
+        cleared: true,
+        colleges_deleted: colCount ?? 0,
+        requests_deleted: reqCount ?? 0,
+        auth_users_deleted: deletedAuthUsers,
+      });
     }
 
     return jsonResponse({ error: 'Unsupported action' }, 400);

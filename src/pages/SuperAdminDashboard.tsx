@@ -64,6 +64,8 @@ export const SuperAdminDashboard: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteCollege, setConfirmDeleteCollege] = useState<TenantBranding | null>(null);
   const [deletingCollege, setDeletingCollege] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const [form, setForm] = useState({
     slug: '',
@@ -161,6 +163,25 @@ export const SuperAdminDashboard: React.FC = () => {
     }
 
     setConfirmDeleteCollege(null);
+    await loadData();
+  };
+
+  const executeClearAllRegistrations = async () => {
+    setFormErr(null);
+    setSuccessMsg(null);
+    setClearingAll(true);
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'clear_all_registrations', confirm: 'CLEAR_ALL_REGISTRATIONS' },
+    });
+    setClearingAll(false);
+    setConfirmClearAll(false);
+    if (error || data?.error) {
+      setFormErr(await extractEdgeFnError(data, error, 'Failed to clear college registrations'));
+      return;
+    }
+    setSuccessMsg(
+      `Cleared ${Number(data?.colleges_deleted ?? 0)} college(s), ${Number(data?.requests_deleted ?? 0)} registration request(s), and ${Number(data?.auth_users_deleted ?? 0)} tenant account(s). Platform Super Admin preserved.`
+    );
     await loadData();
   };
 
@@ -396,12 +417,23 @@ export const SuperAdminDashboard: React.FC = () => {
               </h2>
               <p className="text-xs cos-text-muted">Onboard new colleges or suspend compromised/inactive tenants</p>
             </div>
-            <button
-              onClick={() => setShowOnboard(!showOnboard)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-4 w-4" /> Onboard College
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {(tenants.length > 0 || requests.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAll(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border cos-border cos-danger-text hover:cos-surface-muted text-xs font-semibold cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Clear All Registrations
+                </button>
+              )}
+              <button
+                onClick={() => setShowOnboard(!showOnboard)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl cos-primary-bg text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="h-4 w-4" /> Onboard College
+              </button>
+            </div>
           </div>
 
           {showOnboard && (
@@ -653,6 +685,16 @@ export const SuperAdminDashboard: React.FC = () => {
         busy={deletingCollege}
         onCancel={() => setConfirmDeleteCollege(null)}
         onConfirm={executeDeleteCollege}
+      />
+
+      <ConfirmDialog
+        open={confirmClearAll}
+        title="Clear All College Registrations"
+        message="Permanently delete all registered colleges, pending/past registration requests, and tenant accounts (students, faculty, and college admins)? Your Platform Super Admin account and panel stay untouched, and no user PII is read or returned."
+        confirmLabel="Clear All Registrations"
+        busy={clearingAll}
+        onCancel={() => setConfirmClearAll(false)}
+        onConfirm={executeClearAllRegistrations}
       />
     </div>
   );
