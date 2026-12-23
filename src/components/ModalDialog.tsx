@@ -1,5 +1,6 @@
-import React, { useEffect, useId } from 'react';
+import React, { useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useFocusTrap } from '../lib/useFocusTrap';
 
 interface ModalDialogProps {
   open: boolean;
@@ -19,15 +20,9 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
   children,
 }) => {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  useFocusTrap(open, dialogRef, onClose);
 
   if (!open) return null;
 
@@ -38,6 +33,8 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

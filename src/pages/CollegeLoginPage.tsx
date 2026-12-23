@@ -156,15 +156,22 @@ export const CollegeLoginPage: React.FC = () => {
         >
           {colleges.length > 3 && (
             <div className="relative">
+              <label htmlFor="college-switcher-search" className="sr-only">
+                Filter institutions
+              </label>
               <Search className="h-3.5 w-3.5 cos-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
+                id="college-switcher-search"
                 type="text"
-                aria-label="Filter institutions"
+                aria-describedby="college-switcher-hint"
                 value={switcherQuery}
                 onChange={(e) => setSwitcherQuery(e.target.value)}
                 placeholder="Search college or slug…"
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border cos-border cos-surface-muted cos-text text-xs outline-none"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border cos-border cos-surface-muted cos-text text-xs"
               />
+              <span id="college-switcher-hint" className="sr-only">
+                Filter available college portals by name or URL slug.
+              </span>
             </div>
           )}
 
@@ -217,13 +224,13 @@ export const CollegeLoginPage: React.FC = () => {
       </div>
 
       {navSuccessMsg && (
-        <div className="p-3.5 rounded-xl border cos-alert-success text-xs font-medium">
+        <div role="status" aria-live="polite" className="p-3.5 rounded-xl border cos-alert-success text-xs font-medium">
           {navSuccessMsg}
         </div>
       )}
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl border cos-alert-danger text-xs font-medium flex items-start gap-2">
+        <div role="alert" className="p-3.5 rounded-xl border cos-alert-danger text-xs font-medium flex items-start gap-2">
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
@@ -237,11 +244,15 @@ export const CollegeLoginPage: React.FC = () => {
               id="college-login-email"
               type="email"
               required
+              aria-describedby="college-login-email-hint"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={`you@${tenant.slug}.edu`}
-              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm focus:ring-2"
             />
+            <p id="college-login-email-hint" className="text-[11px] cos-text-muted">
+              Sign in with the email provisioned for {tenant.short_name}.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -264,11 +275,15 @@ export const CollegeLoginPage: React.FC = () => {
               id="college-login-password"
               type="password"
               required
+              aria-describedby="college-login-password-hint"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm focus:ring-2"
             />
+            <p id="college-login-password-hint" className="text-[11px] cos-text-muted">
+              First-time college admins will be prompted to set a permanent password after signing in.
+            </p>
           </div>
 
           <button
@@ -282,14 +297,14 @@ export const CollegeLoginPage: React.FC = () => {
         </form>
       ) : (
         <form onSubmit={handleForgotPassword} className="space-y-4">
-          <p className="text-xs cos-text-muted">
+          <p id="college-forgot-hint" className="text-xs cos-text-muted">
             Enter your registered email address to receive a password reset link.
           </p>
           {forgotErrMsg && (
-            <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{forgotErrMsg}</div>
+            <div role="alert" className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{forgotErrMsg}</div>
           )}
           {forgotDoneMsg && (
-            <div className="p-3 rounded-xl border cos-alert-success text-xs font-medium">{forgotDoneMsg}</div>
+            <div role="status" aria-live="polite" className="p-3 rounded-xl border cos-alert-success text-xs font-medium">{forgotDoneMsg}</div>
           )}
           <div className="space-y-1.5">
             <label htmlFor="college-forgot-email" className="text-xs font-semibold">Institutional Email</label>
@@ -297,10 +312,11 @@ export const CollegeLoginPage: React.FC = () => {
               id="college-forgot-email"
               type="email"
               required
+              aria-describedby="college-forgot-hint"
               value={forgotEmail}
               onChange={(e) => setForgotEmail(e.target.value)}
               placeholder={`you@${tenant.slug}.edu`}
-              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none focus:ring-2"
+              className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm focus:ring-2"
             />
           </div>
           <div className="flex items-center justify-between gap-2">

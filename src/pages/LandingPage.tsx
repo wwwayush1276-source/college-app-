@@ -110,24 +110,24 @@ export const LandingPage: React.FC = () => {
         <section className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full cos-badge-success border cos-border text-xs font-medium">
-              <Sparkles className="h-3.5 w-3.5" /> Dynamic Interface Shifting • Zero-Join RLS • 10,000+ Student Scale
+              <Sparkles className="h-3.5 w-3.5" /> Dynamic Interface Shifting • Zero-Join RLS • Indexed Pagination
             </div>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-              One Hyperscale Engine.
+              One Multi-Tenant Engine.
               <span className="block cos-gradient-text">
                 Every College Gets Its Own Identity.
               </span>
             </h1>
             <p className="cos-text-muted text-base sm:text-lg max-w-2xl">
-              Select an institution below to experience live pre-login white-labeling—different colors, typography, crest, and structural layout shell—backed by strict Postgres Row-Level Security and sub-100ms trigram search across 10,000+ students per campus.
+              Select an institution below to experience live pre-login white-labeling—different colors, typography, crest, and structural layout shell—backed by Postgres Row-Level Security with pg_trgm GIN indexes and keyset pagination for large student lists.
             </p>
           </div>
 
           <div className="lg:col-span-5 grid grid-cols-2 gap-3">
             {[
-              { icon: Palette, title: '3 Layout Shells', desc: 'Modern Dark, Classic Academic & Minimalist Light' },
+              { icon: Palette, title: '4 Layout Shells', desc: 'Modern Dark, Classic Academic, Minimalist Light & PW Hub' },
               { icon: Lock, title: 'Zero-Join RLS', desc: 'JWT app_metadata college_id + cross-tenant login trap' },
-              { icon: Database, title: '10k+ Scale', desc: 'pg_trgm GIN indexes & keyset pagination' },
+              { icon: Database, title: 'Indexed Pagination', desc: 'pg_trgm GIN indexes & keyset pagination for large student lists' },
               { icon: Building2, title: 'Full Campus Suite', desc: 'Courses, Attendance, Grades, Fees, Map & Content' },
             ].map((f) => {
               const Icon = f.icon;
@@ -153,7 +153,7 @@ export const LandingPage: React.FC = () => {
               <code className="px-1.5 py-0.5 rounded cos-surface-muted font-mono-code">.env</code> file from{' '}
               <code className="px-1.5 py-0.5 rounded cos-surface-muted font-mono-code">.env.example</code> and push{' '}
               <code className="px-1.5 py-0.5 rounded cos-surface-muted font-mono-code">supabase/migrations/</code> +{' '}
-              <code className="px-1.5 py-0.5 rounded cos-surface-muted font-mono-code">supabase/seed.sql</code> to load the 3 colleges and 20,600+ seeded students.
+              <code className="px-1.5 py-0.5 rounded cos-surface-muted font-mono-code">supabase/seed.sql</code> for local development sample colleges and synthetic student records (dev-only; never run on production).
             </p>
           </section>
         )}

@@ -79,7 +79,7 @@ export const SuperAdminLoginPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-3 rounded-xl cos-surface-muted border cos-border text-xs cos-text-muted flex items-start gap-2">
+          <div id="superadmin-privacy-hint" className="p-3 rounded-xl cos-surface-muted border cos-border text-xs cos-text-muted flex items-start gap-2">
             <Lock className="h-4 w-4 cos-secondary-text shrink-0 mt-0.5" />
             <span>
               Privacy Boundary Enforced: Super Admins manage colleges & platform logs, and are blocked by RLS from reading individual student PII, grades, or fee ledgers.
@@ -87,13 +87,13 @@ export const SuperAdminLoginPage: React.FC = () => {
           </div>
 
           {navSuccessMsg && (
-            <div className="p-3 rounded-xl border cos-alert-success text-xs font-medium">
+            <div role="status" aria-live="polite" className="p-3 rounded-xl border cos-alert-success text-xs font-medium">
               {navSuccessMsg}
             </div>
           )}
 
           {error && (
-            <div className="p-3 rounded-xl border cos-alert-danger text-xs">
+            <div role="alert" className="p-3 rounded-xl border cos-alert-danger text-xs">
               {error}
             </div>
           )}
@@ -106,11 +106,15 @@ export const SuperAdminLoginPage: React.FC = () => {
                   id="superadmin-login-email"
                   type="email"
                   required
+                  aria-describedby="superadmin-email-hint"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="superadmin@campusos.dev"
-                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text"
                 />
+                <p id="superadmin-email-hint" className="text-[11px] cos-text-muted">
+                  Requires a verified Platform Super Admin account.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -133,10 +137,11 @@ export const SuperAdminLoginPage: React.FC = () => {
                   id="superadmin-login-password"
                   type="password"
                   required
+                  aria-describedby="superadmin-privacy-hint"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text"
                 />
               </div>
 
@@ -151,14 +156,14 @@ export const SuperAdminLoginPage: React.FC = () => {
             </form>
           ) : (
             <form onSubmit={handleForgotPassword} className="space-y-4">
-              <p className="text-xs cos-text-muted">
+              <p id="superadmin-forgot-hint" className="text-xs cos-text-muted">
                 Enter your operator email address to receive a password reset link.
               </p>
               {forgotErrMsg && (
-                <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{forgotErrMsg}</div>
+                <div role="alert" className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{forgotErrMsg}</div>
               )}
               {forgotDoneMsg && (
-                <div className="p-3 rounded-xl border cos-alert-success text-xs font-medium">{forgotDoneMsg}</div>
+                <div role="status" aria-live="polite" className="p-3 rounded-xl border cos-alert-success text-xs font-medium">{forgotDoneMsg}</div>
               )}
               <div className="space-y-1.5">
                 <label htmlFor="superadmin-forgot-email" className="text-xs font-semibold">Operator Email</label>
@@ -166,10 +171,11 @@ export const SuperAdminLoginPage: React.FC = () => {
                   id="superadmin-forgot-email"
                   type="email"
                   required
+                  aria-describedby="superadmin-forgot-hint"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="superadmin@campusos.dev"
-                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl cos-surface-muted border cos-border text-sm cos-text"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">

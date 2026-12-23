@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useFocusTrap } from '../lib/useFocusTrap';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -31,20 +32,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const inputId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [typedText, setTypedText] = useState('');
 
   useEffect(() => {
     if (open) setTypedText('');
   }, [open, requiredText]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, busy, onCancel]);
+  useFocusTrap(open, dialogRef, onCancel, busy);
 
   if (!open) return null;
 
@@ -60,6 +55,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
@@ -103,7 +100,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}
               placeholder={requiredText}
-              className="w-full px-3.5 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm font-mono-code outline-none"
+              className="w-full px-3.5 py-2 rounded-xl border cos-border cos-surface-muted cos-text text-sm font-mono-code"
             />
           </div>
         )}

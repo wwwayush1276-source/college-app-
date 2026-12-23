@@ -18,6 +18,10 @@ Deno.serve(async (req) => {
 
   try {
     const auth = await requireAuth(req);
+    const existingAppMeta = (auth.user.app_metadata ?? {}) as Record<string, unknown>;
+    if (existingAppMeta.must_change_password !== true) {
+      return jsonResponse({ error: 'No password change is pending for this account' }, 403);
+    }
 
     let body: unknown;
     try {
@@ -33,8 +37,6 @@ Deno.serve(async (req) => {
         400
       );
     }
-
-    const existingAppMeta = (auth.user.app_metadata ?? {}) as Record<string, unknown>;
 
     const { error: updErr } = await auth.adminClient.auth.admin.updateUserById(auth.user.id, {
       password: parsed.data.new_password,

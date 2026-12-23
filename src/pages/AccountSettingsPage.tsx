@@ -26,20 +26,25 @@ export const AccountSettingsPage: React.FC = () => {
         </span>
       </div>
 
-      <div className="cos-card p-6 grid sm:grid-cols-3 gap-4 text-xs">
-        <div>
-          <div className="cos-text-muted">Full Name</div>
-          <div className="font-semibold text-sm mt-1">{profile?.full_name ?? '—'}</div>
+      <section aria-labelledby="account-profile-heading" className="cos-card p-6 space-y-3">
+        <h2 id="account-profile-heading" className="font-display font-bold text-sm">
+          Account Profile
+        </h2>
+        <div className="grid sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <div className="cos-text-muted">Full Name</div>
+            <div className="font-semibold text-sm mt-1">{profile?.full_name ?? '—'}</div>
+          </div>
+          <div>
+            <div className="cos-text-muted">Email</div>
+            <div className="font-mono-code text-sm mt-1">{profile?.email ?? '—'}</div>
+          </div>
+          <div>
+            <div className="cos-text-muted">Institution</div>
+            <div className="font-semibold text-sm mt-1">{tenant?.name ?? '—'}</div>
+          </div>
         </div>
-        <div>
-          <div className="cos-text-muted">Email</div>
-          <div className="font-mono-code text-sm mt-1">{profile?.email ?? '—'}</div>
-        </div>
-        <div>
-          <div className="cos-text-muted">Institution</div>
-          <div className="font-semibold text-sm mt-1">{tenant?.name ?? '—'}</div>
-        </div>
-      </div>
+      </section>
 
       <ChangePasswordCard />
     </div>

@@ -110,15 +110,15 @@ export const ChangePasswordCard: React.FC<{
       {embedded && <p className="text-xs cos-text-muted">{description}</p>}
 
       {errMsg && (
-        <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{errMsg}</div>
+        <div role="alert" className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{errMsg}</div>
       )}
       {okMsg && (
-        <div className="p-3 rounded-xl border cos-alert-success text-xs font-medium flex items-center gap-2">
+        <div role="status" aria-live="polite" className="p-3 rounded-xl border cos-alert-success text-xs font-medium flex items-center gap-2">
           <Check className="h-4 w-4 shrink-0" /> {okMsg}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-4 items-end">
+      <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 gap-4 items-start">
         <div className="sm:col-span-2 space-y-1.5">
           <label htmlFor={`${idPrefix}-current-password`} className="text-xs font-semibold">
             Current Password
@@ -128,11 +128,15 @@ export const ChangePasswordCard: React.FC<{
             type="password"
             required
             autoComplete="current-password"
+            aria-describedby={`${idPrefix}-current-hint`}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             placeholder="Enter your current password"
-            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
           />
+          <p id={`${idPrefix}-current-hint`} className="text-[11px] cos-text-muted">
+            Required to verify your identity before updating your password.
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -145,11 +149,15 @@ export const ChangePasswordCard: React.FC<{
             required
             minLength={10}
             autoComplete="new-password"
+            aria-describedby={`${idPrefix}-new-hint`}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 10 characters"
-            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
           />
+          <p id={`${idPrefix}-new-hint`} className="text-[11px] cos-text-muted">
+            Minimum 10 characters and different from your current password.
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -162,11 +170,15 @@ export const ChangePasswordCard: React.FC<{
             required
             minLength={10}
             autoComplete="new-password"
+            aria-describedby={`${idPrefix}-confirm-hint`}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Re-enter new password"
-            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+            className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
           />
+          <p id={`${idPrefix}-confirm-hint`} className="text-[11px] cos-text-muted">
+            Must match your new password above.
+          </p>
         </div>
 
         <div className="sm:col-span-2 flex justify-end">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAITelemetry, type AITelemetryLog } from '../context/AITelemetryContext';
 import { BASELINE_COMPARISON_LABEL, type AICallStatus, type AITier } from '../lib/aiTelemetry';
+import { useFocusTrap } from '../lib/useFocusTrap';
 
 function tierBadgeClasses(tier: AITier): string {
   switch (tier) {
@@ -205,19 +206,20 @@ export const AIInspectorDrawer: React.FC = () => {
     clearLogs,
     exportLogsJson,
   } = useAITelemetry();
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useFocusTrap(drawerOpen, drawerRef, () => setDrawerOpen(false));
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         toggleDrawer();
-      } else if (e.key === 'Escape' && drawerOpen) {
-        setDrawerOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, setDrawerOpen, toggleDrawer]);
+  }, [toggleDrawer]);
 
   if (!drawerOpen) return null;
 
@@ -228,7 +230,11 @@ export const AIInspectorDrawer: React.FC = () => {
         onClick={() => setDrawerOpen(false)}
       />
 
-      <aside className="relative z-10 w-full max-w-2xl h-full bg-slate-950/95 backdrop-blur-xl text-slate-100 border-l border-slate-800 shadow-2xl flex flex-col">
+      <aside
+        ref={drawerRef}
+        tabIndex={-1}
+        className="relative z-10 w-full max-w-2xl h-full bg-slate-950/95 backdrop-blur-xl text-slate-100 border-l border-slate-800 shadow-2xl flex flex-col"
+      >
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

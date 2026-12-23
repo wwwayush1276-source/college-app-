@@ -207,7 +207,7 @@ export const ResetPasswordPage: React.FC = () => {
             </div>
 
             {errMsg && (
-              <div className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{errMsg}</div>
+              <div role="alert" className="p-3 rounded-xl border cos-alert-danger text-xs font-medium">{errMsg}</div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -221,11 +221,15 @@ export const ResetPasswordPage: React.FC = () => {
                   required
                   minLength={10}
                   autoComplete="new-password"
+                  aria-describedby="reset-password-hint"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 10 characters"
-                  className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
                 />
+                <p id="reset-password-hint" className="text-[11px] cos-text-muted">
+                  Minimum 10 characters, up to 72 characters.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -238,11 +242,15 @@ export const ResetPasswordPage: React.FC = () => {
                   required
                   minLength={10}
                   autoComplete="new-password"
+                  aria-describedby="reset-confirm-hint"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
-                  className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border cos-border cos-surface-muted cos-text text-sm"
                 />
+                <p id="reset-confirm-hint" className="text-[11px] cos-text-muted">
+                  Re-enter the same password to confirm.
+                </p>
               </div>
 
               <button
