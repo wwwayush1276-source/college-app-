@@ -1,30 +1,41 @@
 @import "tailwindcss";
 
+/* Base values mirror src/theme/tokens.ts (DEFAULT_COLOR_TOKENS, TYPE_SCALE, RADIUS_TOKENS) */
 :root {
-  --cos-primary: #6366f1;
-  --cos-secondary: #10b981;
-  --cos-accent: #38bdf8;
-  --cos-bg: #0b1120;
-  --cos-surface: #111827;
-  --cos-surface-muted: #1e293b;
-  --cos-text: #f8fafc;
-  --cos-text-muted: #94a3b8;
-  --cos-border: #1e293b;
+  --cos-primary: #7f1d1d;
+  --cos-secondary: #57534e;
+  --cos-accent: #7f1d1d;
+  --cos-bg: #faf7f2;
+  --cos-surface: #ffffff;
+  --cos-surface-muted: #f3efe6;
+  --cos-text: #1c1917;
+  --cos-text-muted: #57534e;
+  --cos-border: #e5dfd3;
 
   /* Semantic theme tokens */
-  --cos-success: var(--cos-secondary);
-  --cos-info: var(--cos-accent);
-  --cos-warning: #d97706;
-  --cos-danger: #ef4444;
+  --cos-success: #15803d;
+  --cos-info: #7f1d1d;
+  --cos-warning: #b45309;
+  --cos-danger: #b91c1c;
   --cos-on-primary: #ffffff;
   --cos-qr-bg: #ffffff;
-  --cos-qr-fg: #0f172a;
-  --cos-backdrop: rgba(0, 0, 0, 0.6);
+  --cos-qr-fg: #1c1917;
+  --cos-backdrop: rgba(28, 25, 23, 0.55);
 
-  --cos-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --cos-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --cos-font-display: 'Source Serif 4', Georgia, serif;
+  --cos-font-body: 'Inter', system-ui, sans-serif;
   --cos-font-mono: 'JetBrains Mono', monospace;
-  --cos-radius: 0.875rem;
+
+  /* Typography scale: 12 / 14 / 16 / 20 / 28 / 40px */
+  --cos-text-xs: 12px;
+  --cos-text-sm: 14px;
+  --cos-text-base: 16px;
+  --cos-text-lg: 20px;
+  --cos-text-xl: 28px;
+  --cos-text-display: 40px;
+
+  --cos-radius-sm: 4px;
+  --cos-radius: 6px;
 }
 
 * {
@@ -46,8 +57,9 @@ body {
   background-color: var(--cos-bg);
   color: var(--cos-text);
   font-family: var(--cos-font-body);
+  font-size: var(--cos-text-sm);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 200ms ease, color 200ms ease;
 }
 
 h1, h2, h3, .font-display {
@@ -58,7 +70,23 @@ h1, h2, h3, .font-display {
   font-family: var(--cos-font-mono);
 }
 
-/* White-label utility bindings */
+/* Type scale helpers (12 / 14 / 16 / 20 / 28 / 40px) */
+.cos-type-xs { font-size: var(--cos-text-xs); line-height: 1.4; }
+.cos-type-sm { font-size: var(--cos-text-sm); line-height: 1.5; }
+.cos-type-base { font-size: var(--cos-text-base); line-height: 1.55; }
+.cos-type-lg { font-size: var(--cos-text-lg); line-height: 1.35; }
+.cos-type-xl { font-size: var(--cos-text-xl); line-height: 1.25; }
+.cos-type-display { font-size: var(--cos-text-display); line-height: 1.15; }
+
+/* Tabular numerals for tables and key numbers */
+table,
+th,
+td,
+.cos-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme utility bindings */
 .cos-bg { background-color: var(--cos-bg); }
 .cos-surface { background-color: var(--cos-surface); }
 .cos-surface-muted { background-color: var(--cos-surface-muted); }
@@ -67,18 +95,18 @@ h1, h2, h3, .font-display {
 .cos-border { border-color: var(--cos-border); }
 .cos-primary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
 .cos-primary-text { color: var(--cos-primary); }
-.cos-secondary-bg { background-color: var(--cos-secondary); color: var(--cos-on-primary); }
+.cos-secondary-bg { background-color: var(--cos-primary); color: var(--cos-on-primary); }
 .cos-on-primary { color: var(--cos-on-primary); }
 .cos-header-pill {
-  background-color: color-mix(in srgb, var(--cos-on-primary) 16%, transparent);
+  background-color: color-mix(in srgb, var(--cos-on-primary) 14%, transparent);
   color: var(--cos-on-primary);
 }
 .cos-header-nav-bar {
-  background-color: color-mix(in srgb, #000000 18%, transparent);
-  border-color: color-mix(in srgb, var(--cos-on-primary) 14%, transparent);
+  background-color: color-mix(in srgb, #000000 16%, transparent);
+  border-color: color-mix(in srgb, var(--cos-on-primary) 16%, transparent);
 }
-.cos-secondary-text { color: var(--cos-secondary); }
-.cos-accent-text { color: var(--cos-accent); }
+.cos-secondary-text { color: var(--cos-text-muted); }
+.cos-accent-text { color: var(--cos-primary); }
 
 .cos-success-text { color: var(--cos-success); }
 .cos-warning-text { color: var(--cos-warning); }
@@ -86,35 +114,35 @@ h1, h2, h3, .font-display {
 .cos-info-text { color: var(--cos-info); }
 
 .cos-badge-success {
-  background-color: color-mix(in srgb, var(--cos-success) 16%, transparent);
+  background-color: color-mix(in srgb, var(--cos-success) 10%, transparent);
   color: var(--cos-success);
 }
 .cos-badge-warning {
-  background-color: color-mix(in srgb, var(--cos-warning) 16%, transparent);
+  background-color: color-mix(in srgb, var(--cos-warning) 10%, transparent);
   color: var(--cos-warning);
 }
 .cos-badge-danger {
-  background-color: color-mix(in srgb, var(--cos-danger) 16%, transparent);
+  background-color: color-mix(in srgb, var(--cos-danger) 10%, transparent);
   color: var(--cos-danger);
 }
 .cos-badge-info {
-  background-color: color-mix(in srgb, var(--cos-info) 16%, transparent);
-  color: var(--cos-info);
+  background-color: color-mix(in srgb, var(--cos-primary) 10%, transparent);
+  color: var(--cos-primary);
 }
 
 .cos-alert-danger {
-  background-color: color-mix(in srgb, var(--cos-danger) 12%, transparent);
-  border-color: color-mix(in srgb, var(--cos-danger) 40%, transparent);
+  background-color: color-mix(in srgb, var(--cos-danger) 8%, transparent);
+  border-color: color-mix(in srgb, var(--cos-danger) 35%, transparent);
   color: var(--cos-danger);
 }
 .cos-alert-warning {
-  background-color: color-mix(in srgb, var(--cos-warning) 12%, transparent);
-  border-color: color-mix(in srgb, var(--cos-warning) 40%, transparent);
+  background-color: color-mix(in srgb, var(--cos-warning) 8%, transparent);
+  border-color: color-mix(in srgb, var(--cos-warning) 35%, transparent);
   color: var(--cos-warning);
 }
 .cos-alert-success {
-  background-color: color-mix(in srgb, var(--cos-success) 12%, transparent);
-  border-color: color-mix(in srgb, var(--cos-success) 40%, transparent);
+  background-color: color-mix(in srgb, var(--cos-success) 8%, transparent);
+  border-color: color-mix(in srgb, var(--cos-success) 35%, transparent);
   color: var(--cos-success);
 }
 
@@ -125,7 +153,7 @@ h1, h2, h3, .font-display {
 }
 
 .cos-header-bar {
-  background-color: color-mix(in srgb, var(--cos-bg) 90%, transparent);
+  background-color: var(--cos-bg);
   border-color: var(--cos-border);
 }
 
@@ -133,31 +161,7 @@ h1, h2, h3, .font-display {
   background-color: var(--cos-backdrop);
 }
 
-.cos-gradient-text {
-  background-image: linear-gradient(90deg, var(--cos-primary), var(--cos-accent), var(--cos-secondary));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .cos-hero-mark {
-  background-image: linear-gradient(135deg, var(--cos-primary), var(--cos-secondary));
+  background-color: var(--cos-primary);
   color: var(--cos-on-primary);
-}
-
-/* Preset-specific subtle enhancements */
-[data-preset="modern_dark"] .cos-card {
-  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7);
-}
-
-[data-preset="classic_academic"] .cos-card {
-  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.06);
-}
-
-[data-preset="minimalist_light"] .cos-card {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
-[data-preset="edtech_pw"] .cos-card {
-  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
 }

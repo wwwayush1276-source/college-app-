@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Eye, Palette, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { Check, Eye, Palette, RotateCcw, Upload } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
 import { BrandingFormSchema } from '../lib/schemas';
@@ -191,7 +191,7 @@ export const BrandStudioPage: React.FC = () => {
         {/* 1. Layout Preset Switcher */}
         <section className="cos-card p-6 space-y-4">
           <div className="flex items-center gap-2 font-display font-bold text-base">
-            <Sparkles className="h-4 w-4 cos-primary-text" /> 1. Structural Layout Preset
+            <Palette className="h-4 w-4 cos-primary-text" /> 1. Structural Layout Preset
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {(Object.keys(LAYOUT_PRESETS) as LayoutPreset[]).map((key) => {

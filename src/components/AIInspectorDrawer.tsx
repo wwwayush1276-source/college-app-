@@ -6,7 +6,6 @@ import {
   Cpu,
   Download,
   ShieldAlert,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -47,21 +46,21 @@ const TimelineCard: React.FC<{ log: AITelemetryLog }> = ({ log }) => {
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span className="text-xs font-semibold text-slate-100">{log.featureName}</span>
           <span
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${tierBadgeClasses(
+            className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${tierBadgeClasses(
               log.tier
             )}`}
           >
             {log.tier}
           </span>
           <span
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusBadgeClasses(
+            className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${statusBadgeClasses(
               log.status
             )}`}
           >
             {log.status}
           </span>
           {log.tokens.isEstimated && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-slate-600 bg-slate-800 text-slate-300">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded border border-slate-600 bg-slate-800 text-slate-300">
               Estimated
             </span>
           )}
@@ -226,14 +225,14 @@ export const AIInspectorDrawer: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="AI Telemetry Inspector">
       <div
-        className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-black/55"
         onClick={() => setDrawerOpen(false)}
       />
 
       <aside
         ref={drawerRef}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-2xl h-full bg-slate-950/95 backdrop-blur-xl text-slate-100 border-l border-slate-800 shadow-2xl flex flex-col"
+        className="relative z-10 w-full max-w-2xl h-full bg-slate-950 text-slate-100 border-l border-slate-800 flex flex-col"
       >
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
@@ -298,8 +297,7 @@ export const AIInspectorDrawer: React.FC = () => {
             </div>
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold text-slate-100">{kpis.totalCostFormatted}</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-semibold text-[10px]">
-                <Sparkles className="h-3 w-3" />
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-semibold text-[10px] cos-tabular">
                 {kpis.totalSavingsPercent.toFixed(1)}% {BASELINE_COMPARISON_LABEL}
               </span>
             </div>

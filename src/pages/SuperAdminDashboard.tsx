@@ -312,7 +312,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen cos-bg cos-text">
-      <header className="border-b cos-header-bar sticky top-0 z-20 backdrop-blur">
+      <header className="border-b cos-header-bar sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-6 w-6 cos-secondary-text" />
@@ -369,11 +369,11 @@ export const SuperAdminDashboard: React.FC = () => {
         <div className="grid sm:grid-cols-4 gap-4">
           <div className="p-5 cos-card">
             <div className="text-xs cos-text-muted">Total Colleges</div>
-            <div className="font-display text-3xl font-bold mt-1">{tenants.length}</div>
+            <div className="font-display text-3xl font-bold mt-1 cos-tabular cos-primary-text">{tenants.length}</div>
           </div>
           <div className="p-5 cos-card">
             <div className="text-xs cos-text-muted">Aggregate Students</div>
-            <div className="font-display text-3xl font-bold mt-1">{totalStudents.toLocaleString()}</div>
+            <div className="font-display text-3xl font-bold mt-1 cos-tabular cos-primary-text">{totalStudents.toLocaleString()}</div>
           </div>
           <div className="sm:col-span-2 p-5 cos-card flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-3">

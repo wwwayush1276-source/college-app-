@@ -6,7 +6,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
-  Sparkles,
   SwitchCamera,
   X,
 } from 'lucide-react';
@@ -316,8 +315,8 @@ export const TenantShell: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-display font-bold text-sm sm:text-base truncate">{tenant.name}</span>
-                  <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cos-surface-muted cos-primary-text shrink-0">
-                    <Sparkles className="h-3 w-3" /> {ROLE_LABELS[role] ?? role}
+                  <span className="hidden md:inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded cos-surface-muted cos-text-muted shrink-0">
+                    {ROLE_LABELS[role] ?? role}
                   </span>
                 </div>
               </div>
@@ -473,7 +472,7 @@ export const TenantShell: React.FC = () => {
   return (
     <div className="min-h-screen cos-bg cos-text flex p-0 lg:p-4 gap-4" data-shell-preset="modern_dark">
       <aside
-        className={`hidden lg:flex shrink-0 flex-col cos-card p-4 backdrop-blur-xl transition-all duration-200 ${
+        className={`hidden lg:flex shrink-0 flex-col cos-card p-4 transition-all duration-200 ${
           sidebarCollapsed ? 'w-20' : 'w-68'
         }`}
       >
@@ -499,11 +498,9 @@ export const TenantShell: React.FC = () => {
         </div>
 
         {!sidebarCollapsed && (
-          <div className="mt-3 mb-2 px-2 py-1.5 rounded-lg cos-surface-muted flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1.5 font-medium cos-secondary-text">
-              <Sparkles className="h-3 w-3" /> {ROLE_LABELS[role]}
-            </span>
-            <span className="font-mono-code opacity-75">RLS:ON</span>
+          <div className="mt-3 mb-2 px-2 py-1.5 rounded cos-surface-muted flex items-center justify-between text-[11px]">
+            <span className="font-medium cos-text">{ROLE_LABELS[role]}</span>
+            <span className="font-mono-code cos-text-muted">Scoped</span>
           </div>
         )}
 

@@ -272,15 +272,13 @@ export const CoursesPage: React.FC = () => {
               <div key={c.id} className="cos-card overflow-hidden flex flex-col justify-between">
                 <div
                   className="p-4 cos-on-primary flex items-center justify-between gap-2"
-                  style={{
-                    background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
-                  }}
+                  style={{ backgroundColor: tenant.palette.primary }}
                 >
-                  <span className="font-mono-code text-xs font-bold px-2.5 py-0.5 rounded-full cos-header-pill">
+                  <span className="font-mono-code text-xs font-bold px-2 py-0.5 rounded cos-header-pill">
                     {c.code}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full cos-header-pill">
-                    Sem {c.semester} • {c.credits} Credits
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded cos-header-pill cos-tabular">
+                    Sem {c.semester} · {c.credits} Credits
                   </span>
                 </div>
 
@@ -337,7 +335,7 @@ export const CoursesPage: React.FC = () => {
               <div key={c.id} className="cos-card p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono-code text-xs font-bold px-2.5 py-0.5 rounded-full cos-surface-muted cos-primary-text">
+                    <span className="font-mono-code text-xs font-bold px-2 py-0.5 rounded cos-surface-muted cos-primary-text">
                       {c.code}
                     </span>
                     <span className="text-xs cos-text-muted">{c.credits} Credits</span>

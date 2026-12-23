@@ -1,13 +1,14 @@
 import { FONT_PAIRINGS, LAYOUT_PRESETS } from './presets';
+import { applyDesignTokensToRoot } from './tokens';
 import type { FontPairing, TenantBranding } from '../types/domain';
 
 const GOOGLE_FONT_URLS: Record<FontPairing, string> = {
-  jakarta_mono:
-    'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
   merriweather_source:
-    'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Merriweather:wght@400;700;900&family=Source+Sans+3:wght@400;500;600;700&display=swap',
+    'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap',
   dm_sans_inter:
-    'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
+    'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap',
+  jakarta_mono:
+    'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap',
 };
 
 function loadFontPairingStylesheet(pairing: FontPairing) {
@@ -38,15 +39,16 @@ function getOnPrimaryColor(hex: string): string {
   const g = toLinear(parseInt(clean.slice(2, 4), 16));
   const b = toLinear(parseInt(clean.slice(4, 6), 16));
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.35 ? '#0f172a' : '#ffffff';
+  return luminance > 0.35 ? '#1c1917' : '#ffffff';
 }
 
 export function applyTenantTheme(
   branding: Pick<TenantBranding, 'layout_preset' | 'font_pairing' | 'palette'> | null
 ) {
   const root = document.documentElement;
+  applyDesignTokensToRoot(root);
 
-  const preset = branding?.layout_preset ?? 'modern_dark';
+  const preset = branding?.layout_preset ?? 'classic_academic';
   const presetCfg = LAYOUT_PRESETS[preset];
   const palette = branding?.palette ?? presetCfg.palette;
   const pairing = branding?.font_pairing ?? presetCfg.defaultFontPairing;
@@ -61,10 +63,10 @@ export function applyTenantTheme(
 
   root.setAttribute('data-preset', preset);
 
-  // CampusOS scoped tokens
+  // Single-brand-colour + warm neutral bindings
   root.style.setProperty('--cos-primary', palette.primary);
-  root.style.setProperty('--cos-secondary', palette.secondary);
-  root.style.setProperty('--cos-accent', palette.accent);
+  root.style.setProperty('--cos-secondary', palette.textMuted);
+  root.style.setProperty('--cos-accent', palette.primary);
   root.style.setProperty('--cos-on-primary', getOnPrimaryColor(palette.primary));
   root.style.setProperty('--cos-bg', palette.background);
   root.style.setProperty('--cos-surface', palette.surface);
@@ -80,7 +82,7 @@ export function applyTenantTheme(
   // Standard semantic aliases required by CollegeThemeContext
   root.style.setProperty('--primary', palette.primary);
   root.style.setProperty('--surface', palette.surface);
-  root.style.setProperty('--accent', palette.accent);
+  root.style.setProperty('--accent', palette.primary);
   root.style.setProperty('--radius', presetCfg.radius);
   root.style.setProperty('--font-family', fonts.body);
 }

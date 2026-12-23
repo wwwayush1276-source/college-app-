@@ -70,19 +70,19 @@ export const SuperAdminLoginPage: React.FC = () => {
 
         <div className="cos-card p-7 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl cos-badge-success border cos-border flex items-center justify-center">
-              <ShieldCheck className="h-6 w-6" />
+            <div className="h-10 w-10 rounded-md cos-surface-muted border cos-border flex items-center justify-center">
+              <ShieldCheck className="h-5 w-5 cos-primary-text" />
             </div>
             <div>
               <h1 className="font-display text-xl font-bold">Platform Super Admin</h1>
-              <p className="text-xs cos-text-muted">Tenant Operations & Security Governance</p>
+              <p className="text-xs cos-text-muted">Institution Operations &amp; Access Governance</p>
             </div>
           </div>
 
-          <div id="superadmin-privacy-hint" className="p-3 rounded-xl cos-surface-muted border cos-border text-xs cos-text-muted flex items-start gap-2">
-            <Lock className="h-4 w-4 cos-secondary-text shrink-0 mt-0.5" />
+          <div id="superadmin-privacy-hint" className="py-2.5 border-y cos-border text-xs cos-text-muted flex items-start gap-2">
+            <Lock className="h-4 w-4 cos-text-muted shrink-0 mt-0.5" />
             <span>
-              Privacy Boundary Enforced: Super Admins manage colleges & platform logs, and are blocked by RLS from reading individual student PII, grades, or fee ledgers.
+              Super Admins manage institutions and access logs without access to individual student records, grades, or fee ledgers.
             </span>
           </div>
 

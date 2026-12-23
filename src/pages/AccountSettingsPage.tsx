@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { ChangePasswordCard } from '../components/ChangePasswordCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
@@ -20,8 +20,7 @@ export const AccountSettingsPage: React.FC = () => {
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cos-badge-success border cos-border">
-          <ShieldCheck className="h-3.5 w-3.5" />
+        <span className="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold cos-badge-info border cos-border capitalize">
           {role ? role.replace('_', ' ') : 'Authenticated'}
         </span>
       </div>

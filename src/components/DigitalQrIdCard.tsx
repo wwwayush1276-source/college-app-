@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Maximize2, QrCode, ShieldCheck, X } from 'lucide-react';
+import { Maximize2, QrCode, X } from 'lucide-react';
 import type { StudentRecord, TenantBranding } from '../types/domain';
 import { BrandMark } from './BrandMark';
 
@@ -64,10 +64,8 @@ export const DigitalQrIdCard: React.FC<{
     >
       {/* Card Header */}
       <div
-        className="rounded-xl p-4 flex items-center justify-between gap-3 mb-4 cos-on-primary"
-        style={{
-          background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
-        }}
+        className="rounded-md p-4 flex items-center justify-between gap-3 mb-4 cos-on-primary"
+        style={{ backgroundColor: tenant.palette.primary }}
       >
         <div className="flex items-center gap-3 min-w-0">
           <BrandMark tenant={tenant} size="sm" />
@@ -78,8 +76,8 @@ export const DigitalQrIdCard: React.FC<{
             <div className="font-display font-bold text-sm truncate">{tenant.short_name}</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cos-header-pill shrink-0">
-          <ShieldCheck className="h-3 w-3" /> Verified
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded cos-header-pill shrink-0">
+          Verified
         </span>
       </div>
 
@@ -151,7 +149,7 @@ export const DigitalQrIdCard: React.FC<{
 
       {expanded && (
         <div
-          className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 cos-modal-backdrop flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Digital QR ID Card"

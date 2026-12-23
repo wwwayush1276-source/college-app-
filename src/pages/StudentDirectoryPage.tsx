@@ -7,7 +7,6 @@ import {
   FileSpreadsheet,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   Users,
@@ -648,7 +647,7 @@ export const StudentDirectoryPage: React.FC = () => {
         <div className="cos-card p-4 space-y-3">
           <form onSubmit={handleAskCampus} className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <Sparkles className="h-4 w-4 cos-primary-text absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 cos-primary-text absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 maxLength={300}
@@ -1213,7 +1212,7 @@ export const StudentDirectoryPage: React.FC = () => {
             {csvReport && (
               <div className="p-3.5 rounded-xl border cos-alert-success text-xs space-y-1.5">
                 <div className="font-bold cos-success-text flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4" /> Import Complete & Audited
+                  <FileSpreadsheet className="h-4 w-4" /> Import Complete & Audited
                 </div>
                 <div>
                   Submitted: <strong>{csvReport.submitted}</strong> • Inserted:{' '}

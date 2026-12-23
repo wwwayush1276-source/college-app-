@@ -28,7 +28,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 cos-modal-backdrop flex items-center justify-center p-4"
       role="presentation"
       onClick={onClose}
     >

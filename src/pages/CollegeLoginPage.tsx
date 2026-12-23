@@ -9,7 +9,6 @@ import {
   Lock,
   Search,
   ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCollegeTheme } from '../context/CollegeThemeContext';
@@ -142,7 +141,7 @@ export const CollegeLoginPage: React.FC = () => {
         <span className="font-semibold whitespace-normal break-words leading-snug">
           {tenant.name}
         </span>
-        <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full cos-surface-muted cos-text-muted shrink-0">
+        <span className="hidden sm:inline text-[11px] px-2 py-0.5 rounded cos-surface-muted cos-text-muted shrink-0">
           {presetCfg.label}
         </span>
         <ChevronDown className={`h-3.5 w-3.5 cos-text-muted shrink-0 transition-transform ${switcherOpen ? 'rotate-180' : ''}`} />
@@ -152,7 +151,7 @@ export const CollegeLoginPage: React.FC = () => {
         <div
           role="listbox"
           aria-label="Institutions"
-          className="absolute left-0 mt-2 w-72 sm:w-96 max-w-[calc(100vw-2rem)] cos-card shadow-xl p-2 z-40 space-y-1.5"
+          className="absolute left-0 mt-2 w-72 sm:w-96 max-w-[calc(100vw-2rem)] cos-card p-2 z-40 space-y-1.5"
         >
           {colleges.length > 3 && (
             <div className="relative">
@@ -402,13 +401,13 @@ export const CollegeLoginPage: React.FC = () => {
   if (tenant.layout_preset === 'minimalist_light') {
     return (
       <div className="min-h-screen cos-bg cos-text flex flex-col justify-between p-4 sm:p-8" data-login-preset="minimalist_light">
-        <div className="max-w-3xl w-full mx-auto flex flex-wrap items-center justify-center gap-2.5 cos-surface border cos-border rounded-2xl sm:rounded-full px-4 py-2 shadow-md">
+        <div className="max-w-3xl w-full mx-auto flex flex-wrap items-center justify-center gap-2.5 cos-surface border cos-border rounded-md px-4 py-2">
           <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium cos-text-muted hover:cos-text whitespace-nowrap">
             <ArrowLeft className="h-3.5 w-3.5" /> Directory
           </Link>
-          <span className="hidden sm:inline cos-text-muted">•</span>
+          <span className="hidden sm:inline cos-text-muted">·</span>
           {collegeSwitcher}
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full cos-badge-info whitespace-nowrap">
+          <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded cos-surface-muted cos-text whitespace-nowrap">
             {presetCfg.label}
           </span>
           <AIInspectorTrigger compact />
@@ -468,7 +467,7 @@ export const CollegeLoginPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2.5">
             {collegeSwitcher}
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl cos-surface border cos-border cos-primary-text">
+            <span className="inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-md cos-surface border cos-border cos-primary-text">
               {presetCfg.label}
             </span>
             <AIInspectorTrigger compact />
@@ -476,12 +475,10 @@ export const CollegeLoginPage: React.FC = () => {
         </div>
 
         <main className="max-w-5xl w-full mx-auto grid lg:grid-cols-12 gap-6 my-8 items-center">
-          <div className="lg:col-span-6 cos-card overflow-hidden">
+          <div className="lg:col-span-6 space-y-5">
             <div
-              className="p-6 cos-on-primary flex items-center gap-4"
-              style={{
-                background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
-              }}
+              className="p-6 rounded-md cos-on-primary flex items-center gap-4"
+              style={{ backgroundColor: tenant.palette.primary }}
             >
               <BrandMark tenant={tenant} size="lg" />
               <div className="min-w-0">
@@ -494,27 +491,27 @@ export const CollegeLoginPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="border-t cos-border pt-4 space-y-4">
               <p className="text-sm cos-text-muted leading-relaxed">{tenant.tagline}</p>
 
-              <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
-                  <div className="font-display font-bold cos-primary-text">Batches</div>
-                  <div className="text-[11px] cos-text-muted mt-0.5">Courses &amp; Faculty</div>
+              <div className="divide-y cos-border border-y cos-border text-xs">
+                <div className="py-2 flex items-center justify-between">
+                  <span className="font-semibold">Courses &amp; Faculty</span>
+                  <span className="cos-text-muted">Schedules, syllabi &amp; grades</span>
                 </div>
-                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
-                  <div className="font-display font-bold cos-primary-text">75% Goal</div>
-                  <div className="text-[11px] cos-text-muted mt-0.5">Early Warning</div>
+                <div className="py-2 flex items-center justify-between">
+                  <span className="font-semibold">75% Goal Tracking</span>
+                  <span className="cos-text-muted">Early attendance alerts</span>
                 </div>
-                <div className="p-3 rounded-xl cos-surface-muted border cos-border">
-                  <div className="font-display font-bold cos-primary-text">Schedule</div>
-                  <div className="text-[11px] cos-text-muted mt-0.5">Timetable &amp; Map</div>
+                <div className="py-2 flex items-center justify-between">
+                  <span className="font-semibold">Campus Directory &amp; Map</span>
+                  <span className="cos-text-muted">Buildings, notices &amp; contacts</span>
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between text-xs border-t cos-border">
+              <div className="pt-1 flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 cos-text-muted">
-                  <Lock className="h-3.5 w-3.5 cos-secondary-text" /> Tenant Isolation Active
+                  <Lock className="h-3.5 w-3.5" /> Institution-scoped sign-in
                 </span>
                 <button
                   type="button"
@@ -534,14 +531,14 @@ export const CollegeLoginPage: React.FC = () => {
         </main>
 
         <footer className="max-w-5xl w-full mx-auto text-center text-[11px] cos-text-muted">
-          CampusOS • PW Learning Hub Preset
+          CampusOS • {presetCfg.label}
         </footer>
       </div>
     );
   }
 
   // =========================================================================
-  // PRESET A LOGIN: MODERN TECH (Dark Glassmorphic Split-Screen + Left Tech Rail)
+  // PRESET A LOGIN: MODERN DARK (Split-Screen Portal)
   // =========================================================================
   return (
     <div className="min-h-screen cos-bg cos-text flex flex-col justify-between p-4 sm:p-8" data-login-preset="modern_dark">
@@ -555,24 +552,22 @@ export const CollegeLoginPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {collegeSwitcher}
-          <div className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl cos-card">
-            <ShieldCheck className="h-3.5 w-3.5 cos-secondary-text" />
-            <span>
-              Preset: <strong>{presetCfg.label}</strong>
-            </span>
-          </div>
+          <span className="inline-flex items-center text-xs px-3 py-1.5 rounded-md cos-surface border cos-border cos-text-muted">
+            {presetCfg.label}
+          </span>
+          <AIInspectorTrigger compact />
         </div>
       </div>
 
       <div className="max-w-5xl w-full mx-auto grid lg:grid-cols-12 gap-8 my-8 items-center">
-        <div className="lg:col-span-6 cos-card p-6 sm:p-8 backdrop-blur-xl space-y-6">
+        <div className="lg:col-span-6 space-y-6">
           <div className="flex items-center gap-4">
             <BrandMark tenant={tenant} size="lg" />
             <div>
               <span className="text-xs font-semibold uppercase tracking-widest cos-primary-text">
                 {tenant.short_name} Portal
               </span>
-              <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-tight">
+              <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
                 {tenant.name}
               </h1>
             </div>
@@ -580,13 +575,12 @@ export const CollegeLoginPage: React.FC = () => {
 
           <p className="text-base cos-text-muted leading-relaxed">{tenant.tagline}</p>
 
-          <div className="p-4 rounded-xl cos-surface-muted border cos-border space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider cos-secondary-text">
-              <Lock className="h-4 w-4" /> Multi-Tenant Isolation Active
+          <div className="pt-4 border-t cos-border space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider cos-text-muted">
+              <Lock className="h-4 w-4" /> Separate College Accounts
             </div>
             <p className="text-xs cos-text-muted leading-relaxed">
-              This portal binds your session JWT <code className="font-mono-code">app_metadata.college_id</code> to{' '}
-              <code className="font-mono-code">{tenant.slug}</code>. Attempting to sign in with credentials from another college is automatically rejected and logged.
+              This portal accepts accounts registered for <code className="font-mono-code">{tenant.slug}</code>. Sign-in attempts using credentials from another institution are rejected.
             </p>
             <button
               type="button"
@@ -594,7 +588,7 @@ export const CollegeLoginPage: React.FC = () => {
                 setEmail(otherCollegeDemoEmail);
                 setPassword('');
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border cos-border cos-surface hover:opacity-90 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border cos-border cos-surface hover:cos-surface-muted transition cursor-pointer"
             >
               <ShieldAlert className="h-3.5 w-3.5 cos-warning-text" />
               Test Cross-Tenant Trap ({otherCollegeDemoEmail})

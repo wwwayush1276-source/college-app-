@@ -14,7 +14,6 @@ import {
   Megaphone,
   Palette,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -183,15 +182,12 @@ export const DashboardOverview: React.FC = () => {
         <>
           {/* PW-Style Greeting Hero Banner */}
           <div
-            className="rounded-2xl p-6 sm:p-7 cos-on-primary shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-5"
-            style={{
-              background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.secondary})`,
-            }}
+            className="rounded-md p-6 sm:p-7 cos-on-primary flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+            style={{ backgroundColor: tenant.palette.primary }}
           >
             <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full cos-header-pill">
-                <Sparkles className="h-3.5 w-3.5" />
-                {tenant.short_name} Study Hub • {role.replace('_', ' ')}
+              <div className="inline-flex items-center text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded cos-header-pill">
+                {tenant.short_name} · {role.replace('_', ' ')}
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
                 {getGreeting()}, {profile?.full_name ?? 'Learner'}!
@@ -323,15 +319,13 @@ export const DashboardOverview: React.FC = () => {
                   >
                     <div
                       className="p-4 cos-on-primary flex items-center justify-between gap-2"
-                      style={{
-                        background: `linear-gradient(135deg, ${tenant.palette.primary}, ${tenant.palette.accent})`,
-                      }}
+                      style={{ backgroundColor: tenant.palette.primary }}
                     >
-                      <span className="font-mono-code text-xs font-bold px-2.5 py-0.5 rounded-full cos-header-pill">
+                      <span className="font-mono-code text-xs font-bold px-2 py-0.5 rounded cos-header-pill">
                         {c.code}
                       </span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full cos-header-pill">
-                        Sem {c.semester} • {c.credits} Cr
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded cos-header-pill cos-tabular">
+                        Sem {c.semester} · {c.credits} Cr
                       </span>
                     </div>
 

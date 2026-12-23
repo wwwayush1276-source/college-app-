@@ -48,7 +48,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 cos-modal-backdrop backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 cos-modal-backdrop flex items-center justify-center p-4"
       role="presentation"
       onClick={() => {
         if (!busy) onCancel();
@@ -61,7 +61,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-desc"
-        className="cos-card max-w-md w-full p-6 space-y-4 shadow-2xl"
+        className="cos-card max-w-md w-full p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
